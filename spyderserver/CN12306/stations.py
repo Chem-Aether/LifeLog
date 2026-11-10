@@ -1,14 +1,5 @@
-import os
 import re
-import json
 import requests
-import urllib3
-
-urllib3.disable_warnings()
-
-# 禁用代理
-for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"):
-    os.environ.pop(k, None)
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -16,17 +7,15 @@ HEADERS = {
     "Referer": "https://kyfw.12306.cn/otn/leftTicket/init",
 }
 
-url = f"https://kyfw.12306.cn/otn/resources/js/framework/station_name.js?station_version=1.9374"
+STATION_NAMES_URL = "https://kyfw.12306.cn/otn/resources/js/framework/station_name.js?station_version=1.9374"
 
 def fetch_station_names():
     """下载 12306 车站字典 JS 文件"""
     session = requests.Session()
     session.trust_env = False
-    session.proxies = {}
-    session.verify = False
     session.headers.update(HEADERS)
 
-    r = session.get(url, timeout=10)
+    r = session.get(STATION_NAMES_URL, timeout=10)
     r.raise_for_status()
     r.encoding = "utf-8"
     return r.text
@@ -53,7 +42,7 @@ def parse_station_names():
     10: 备注（可选）
     """
     text = fetch_station_names()
-    
+
     match = re.search(r"@(.+)", text, re.S)
     if not match:
         return []

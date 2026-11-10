@@ -90,7 +90,7 @@ import { ArrowRight, Location, Picture, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getFootprints } from '@/modules/travel/apis/travel.js'
 import { enrichFootprintRegions } from '@/modules/travel/apis/sysResource.js'
-import { mediaUrl } from '@/modules/travel/apis/media.js'
+import { mediaThumbnailUrl, mediaUrl } from '@/modules/travel/apis/media.js'
 import { getFootprintRegion } from '@/modules/travel/utils/footprintRegion.js'
 
 const records = ref([])
@@ -131,7 +131,8 @@ const cities = computed(() => {
       if (!mediaUrlValue) continue
       city.photos.push({
         key: `${item.footprintId}-${url}`,
-        url: mediaUrlValue,
+        url: mediaThumbnailUrl(url),
+        originalUrl: mediaUrlValue,
         placeName: item.placeName || '未命名地点',
         regionName: region.regionName,
         visitDate: item.visitDate || '',
@@ -149,7 +150,7 @@ const cities = computed(() => {
 })
 
 const activeCity = computed(() => cities.value.find(city => city.key === activeCityKey.value) || cities.value[0] || null)
-const previewUrls = computed(() => activeCity.value?.photos.map(photo => photo.url) || [])
+const previewUrls = computed(() => activeCity.value?.photos.map(photo => photo.originalUrl) || [])
 const cityCount = computed(() => cities.value.filter(city => !city.unassigned).length)
 const placeCount = computed(() => cities.value.reduce((sum, city) => sum + city.places.size, 0))
 const photoCount = computed(() => cities.value.reduce((sum, city) => sum + city.photos.length, 0))

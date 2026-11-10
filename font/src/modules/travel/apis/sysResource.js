@@ -19,6 +19,8 @@ export const reverseGeocode = (longitude, latitude) => mapRequest.get('/api/regi
   params: { longitude, latitude },
 })
 
+export const reverseGeocodeBatch = points => mapRequest.post('/api/regions/reverse/batch', { points })
+
 export async function getRegionBoundaries(ids) {
   const normalizedIds = [...new Set((ids || []).filter(id => id != null).map(String))]
   if (normalizedIds.length > 500) {

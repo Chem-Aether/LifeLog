@@ -81,7 +81,7 @@
           <div v-if="entry.mediaUrls?.length" class="feed-gallery" :class="galleryClass(entry)">
             <div v-for="(mediaUrl, index) in visibleMedia(entry)" :key="mediaUrl" class="photo-cell">
               <video v-if="entry.mediaTypes?.[mediaUrl]?.startsWith('video/')" :src="diaryMediaUrl(mediaUrl)" controls preload="metadata"></video>
-              <el-image v-else :src="diaryMediaUrl(mediaUrl)" :preview-src-list="imageMedia(entry).map(diaryMediaUrl)" :initial-index="imageMedia(entry).indexOf(mediaUrl)" hide-on-click-modal fit="cover" loading="lazy" />
+              <el-image v-else :src="diaryMediaThumbnailUrl(mediaUrl)" :preview-src-list="imageMedia(entry).map(diaryMediaUrl)" :initial-index="imageMedia(entry).indexOf(mediaUrl)" hide-on-click-modal fit="cover" loading="lazy" />
               <button v-if="index === 8 && entry.mediaUrls.length > 9 && !expandedMediaEntries.has(entry.id)" class="photo-overflow" :aria-label="`展开其余 ${entry.mediaUrls.length - 9} 个媒体`" @click="toggleMedia(entry)">+{{ entry.mediaUrls.length - 9 }} 更多</button>
             </div>
           </div>
@@ -119,7 +119,7 @@
         <div class="detail-content">{{ detailEntry.content || '这篇日记没有正文。' }}</div>
         <div v-if="detailEntry.mediaUrls?.length" class="detail-gallery">
           <video v-for="url in detailEntry.mediaUrls.filter(url => detailEntry.mediaTypes?.[url]?.startsWith('video/'))" :key="url" :src="diaryMediaUrl(url)" controls preload="metadata"></video>
-          <el-image v-for="(url, index) in detailEntry.mediaUrls.filter(url => !detailEntry.mediaTypes?.[url]?.startsWith('video/'))" :key="url" :src="diaryMediaUrl(url)" :preview-src-list="detailEntry.mediaUrls.filter(value => !detailEntry.mediaTypes?.[value]?.startsWith('video/')).map(diaryMediaUrl)" :initial-index="index" hide-on-click-modal fit="cover" />
+          <el-image v-for="(url, index) in detailEntry.mediaUrls.filter(url => !detailEntry.mediaTypes?.[url]?.startsWith('video/'))" :key="url" :src="diaryMediaThumbnailUrl(url)" :preview-src-list="detailEntry.mediaUrls.filter(value => !detailEntry.mediaTypes?.[value]?.startsWith('video/')).map(diaryMediaUrl)" :initial-index="index" hide-on-click-modal fit="cover" />
         </div>
         <div v-if="detailEntry.tags?.length" class="entry-tags detail-tags"><span v-for="tag in detailEntry.tags" :key="tag"># {{ tag }}</span></div>
       </template>
@@ -133,7 +133,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Calendar, ChatLineSquare, Delete, Edit, Loading, LocationInformation, MoreFilled, Notebook, Picture, Plus, Search } from '@element-plus/icons-vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
-  deleteDiaryEntry, diaryMediaUrl, getDiaryEntries, getDiarySummary, getDiaryYears,
+  deleteDiaryEntry, diaryMediaThumbnailUrl, diaryMediaUrl, getDiaryEntries, getDiarySummary, getDiaryYears,
 } from '../apis/diary.js'
 import { diaryFeedState } from '../utils/feedState.js'
 import { weatherIconUrl, weatherOption } from '../utils/weather.js'

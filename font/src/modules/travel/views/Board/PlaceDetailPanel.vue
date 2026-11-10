@@ -45,7 +45,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
-import { mediaUrl } from '@/modules/travel/apis/media.js'
+import { mediaThumbnailUrl, mediaUrl } from '@/modules/travel/apis/media.js'
 import { getFootprintRegion } from '@/modules/travel/utils/footprintRegion.js'
 import { getFootprintCategoryIcon, getFootprintCategoryLabel } from '@/modules/travel/stores/footprintCategories.js'
 
@@ -58,7 +58,10 @@ const categoryLabel = computed(() => getFootprintCategoryLabel(props.place?.loca
 const categoryIcon = computed(() => getFootprintCategoryIcon(props.place?.locationType))
 const imageUrls = computed(() => (Array.isArray(props.place?.mediaUrls) ? props.place.mediaUrls : [])
   .slice(0, 9).map(mediaUrl).filter(Boolean))
-const coverUrl = computed(() => imageUrls.value[activeIndex.value] || '')
+const coverUrl = computed(() => {
+  const originalPath = Array.isArray(props.place?.mediaUrls) ? props.place.mediaUrls[activeIndex.value] : ''
+  return originalPath ? mediaThumbnailUrl(originalPath) : ''
+})
 function changeImage(direction) {
   activeIndex.value = (activeIndex.value + direction + imageUrls.value.length) % imageUrls.value.length
   imageFailed.value = false

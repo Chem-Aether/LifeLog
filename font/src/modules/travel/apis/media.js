@@ -1,5 +1,5 @@
 import { travelRequest } from '@/utils/request.js'
-import { resolveMediaUrl } from '@/utils/media.js'
+import { resolveMediaUrl, resolveMediaThumbnailUrl } from '@/utils/media.js'
 
 export const uploadTravelMedia = file => {
   const data = new FormData()
@@ -15,3 +15,4 @@ export const deleteTravelMedia = url => travelRequest({
 })
 
 export const mediaUrl = resolveMediaUrl
+export const mediaThumbnailUrl = resolveMediaThumbnailUrl

@@ -1,5 +1,5 @@
 import { diaryRequest } from '@/utils/request.js'
-import { resolveMediaUrl } from '@/utils/media.js'
+import { resolveMediaUrl, resolveMediaThumbnailUrl } from '@/utils/media.js'
 
 const request = config => diaryRequest(config).then(result => result.data)
 
@@ -39,3 +39,4 @@ export const uploadDiaryVideo = file => {
 
 export const deleteDiaryMedia = url => diaryRequest({ url: '/api/media', method: 'delete', params: { url } })
 export const diaryMediaUrl = resolveMediaUrl
+export const diaryMediaThumbnailUrl = resolveMediaThumbnailUrl

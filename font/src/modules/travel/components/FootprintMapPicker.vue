@@ -53,8 +53,9 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { maplibregl } from '@/utils/maplibre.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { reverseGeocode, searchPoiCatalog } from '@/modules/travel/apis/sysResource.js'
+import { reverseGeocode, reverseGeocodeBatch, searchPoiCatalog } from '@/modules/travel/apis/sysResource.js'
 import { MAP_BASE_URL } from '@/utils/request.js'
+import { subwayMapLayers } from '@/modules/travel/utils/subwayMapLayers.js'
 
 const props = defineProps({
   longitude: { type: Number, default: null },
@@ -81,13 +82,15 @@ function vectorLayers(source, prefix) {
     { id: `${prefix}-roads`, type: 'line', source, 'source-layer': 'roads', minzoom: 5, paint: { 'line-color': ['match', ['get', 'kind'], ['highway', 'major_road'], '#d3a85f', '#bbc3c5'], 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.4, 14, 3.5] } },
     { id: `${prefix}-poi-labels`, type: 'symbol', source, 'source-layer': 'pois', minzoom: 5, layout: { 'text-field': textName, 'text-size': 11, 'text-offset': [0, 0.8], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': '#3f5158', 'text-halo-color': '#f4f7f7', 'text-halo-width': 1.2 } },
     { id: `${prefix}-road-labels`, type: 'symbol', source, 'source-layer': 'roads', minzoom: 11, layout: { 'symbol-placement': 'line', 'text-field': textName, 'text-size': 11 }, paint: { 'text-color': '#46565c', 'text-halo-color': '#f4f7f7', 'text-halo-width': 1.3 } },
-    { id: `${prefix}-place-labels`, type: 'symbol', source, 'source-layer': 'places', minzoom: 2, layout: { 'text-field': textName, 'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 10, 14] }, paint: { 'text-color': '#263a42', 'text-halo-color': '#f4f7f7', 'text-halo-width': 1.4 } }
+    { id: `${prefix}-place-labels`, type: 'symbol', source, 'source-layer': 'places', minzoom: 2, layout: { 'text-field': textName, 'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 10, 14] }, paint: { 'text-color': '#263a42', 'text-halo-color': '#f4f7f7', 'text-halo-width': 1.4 } },
+    ...subwayMapLayers(source, `${prefix}-subway`, 'light')
   ]
 }
 
 function createStyle() {
   return {
     version: 8,
+    sprite: `${MAP_BASE_URL}/api/subway/sprite`,
     sources: {
       basemap: { type: 'vector', url: `${MAP_BASE_URL}/api/tiles/tilejson.json` }
     },
@@ -111,9 +114,7 @@ function setCoordinateInputs(longitude, latitude) {
   latitudeInput.value = String(latitude)
 }
 
-async function locationAt(longitude, latitude) {
-  const response = await reverseGeocode(longitude, latitude)
-  const location = response.data
+function formatLocation(location) {
   const path = location?.path || []
   const matched = path.at(-1)
   const names = path.filter(node => node.level > 0).map(node => node.name).filter(Boolean)
@@ -127,6 +128,11 @@ async function locationAt(longitude, latitude) {
     districtName: matched?.name || '',
     fullName: names.join('')
   }
+}
+
+async function locationAt(longitude, latitude) {
+  const response = await reverseGeocode(longitude, latitude)
+  return formatLocation(response.data)
 }
 
 async function handleMapClick(event) {
@@ -172,11 +178,24 @@ async function searchPois(keyword) {
   try {
     const response = await searchPoiCatalog(text, 20)
     if (requestId !== searchRequestId) return
-    poiOptions.value = (response.data || []).map(item => ({
+    const results = response.data || []
+    if (requestId !== searchRequestId) return
+    let locationsById = new Map()
+    try {
+      const locations = await reverseGeocodeBatch(results.map(item => ({
+        id: item.id,
+        longitude: item.longitude,
+        latitude: item.latitude
+      })))
+      locationsById = new Map((locations.data || []).map(location => [location.id, formatLocation(location)]))
+    } catch {}
+    if (requestId !== searchRequestId) return
+    poiOptions.value = results.map(item => ({
       id: item.id,
       name: item.nameZh || item.name,
-      kind: item.subcategory || item.category || '',
+      kind: item.category || '',
       coordinates: [item.longitude, item.latitude],
+      fullName: locationsById.get(item.id)?.fullName || ''
     }))
   } catch {
     if (requestId === searchRequestId) poiOptions.value = []

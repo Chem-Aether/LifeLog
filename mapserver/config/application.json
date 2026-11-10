@@ -10,10 +10,10 @@
   },
   "storage": {
     "data_dir": "data",
-    "railway_network": "data/china_railway_network.gpkg",
-    "railway_routing": "data/china_railway_routing.gpkg",
-    "admin_boundaries": "data/admin_boundaries.gpkg",
+    "railway_routing": "data/railway.gpkg",
+    "admin_boundaries": "data/boundaries.gpkg",
     "airports": "data/airports.gpkg",
+    "subway": "data/subway.gpkg",
     "poi": "data/poi.gpkg"
   },
   "integrations": {

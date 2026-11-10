@@ -153,9 +153,6 @@ public class TrajectoryService {
         if (trajectory.getEndedAt().isBefore(trajectory.getStartedAt())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "结束时间不能早于开始时间");
         }
-        if (trajectory.getEndedAt().isBefore(last.getRecordedAt())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "结束时间不能早于最后一个采样点");
-        }
         trajectory.setDurationS((int) Math.min(Integer.MAX_VALUE,
                 Duration.between(trajectory.getStartedAt(), trajectory.getEndedAt()).toSeconds()));
         trajectory.setDistanceM(calculateDistance(points));

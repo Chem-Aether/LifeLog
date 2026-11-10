@@ -8,7 +8,7 @@ from contextlib import closing
 from shapely import from_wkb
 
 from ..integrations.spyderserver import get_train_map_line
-from .railway_network import connect_network, connect_routing_network, decode_geometry
+from .railway_network import connect_railway_data, decode_geometry
 
 
 def _distance(a, b):
@@ -288,7 +288,7 @@ def _route_candidates(connection, first, second, index, station_anchors):
 def _sample_train_map_line(station_names, train_map):
     geometry = train_map["geometry"]
     try:
-        with closing(connect_network()) as connection:
+        with closing(connect_railway_data()) as connection:
             station_index = _stations(connection)
     except FileNotFoundError:
         return None
@@ -332,9 +332,8 @@ def sample_route(station_names, train_code=None):
 
 def _sample_network_route(station_names):
     try:
-        with closing(connect_network()) as station_connection:
-            station_index = _stations(station_connection)
-        with closing(connect_routing_network()) as routing_connection:
+        with closing(connect_railway_data()) as connection:
+            station_index = _stations(connection)
             matched, unmatched = [], []
             for order, requested_name in enumerate(station_names, 1):
                 station = station_index.get(_station_key(requested_name))
@@ -348,7 +347,7 @@ def _sample_network_route(station_names):
             route_segments, segments, fallback_segments = [], [], []
             station_anchors = {}
             for segment_index, (first, second) in enumerate(zip(matched, matched[1:])):
-                candidates = _route_candidates(routing_connection, first, second, segment_index, station_anchors)
+                candidates = _route_candidates(connection, first, second, segment_index, station_anchors)
                 if candidates:
                     segment = candidates[0]["coordinates"]
                     used_layer = candidates[0]["sourceLayer"]

@@ -30,7 +30,11 @@ desktop/runtime/*
 **/*.py[cod]
 **/.pytest_cache/
 
+# Local external-service credentials
+spyderserver/config/amap.json
+/scripts/spyder.py
+/scripts/amap_route.geojson
+
 /outputs/
 data/
-test/*
-!test/*.test.mjs
+/test/

@@ -1,14 +1,27 @@
+import json
 import math
 import re
 import sqlite3
 
 from ..utils.database import all_rows, one
+from ..utils.geopackage import decode_geometry
 
 
-POI_FIELDS = """
-poi_id AS id, name, name_zh AS nameZh, aliases, category, subcategory, longitude, latitude,
-address, website, opening_hours AS openingHours, wikidata, importance
-"""
+POI_FIELDS = "poi_id, name, name_zh, aliases, geom, address, category, properties, source"
+QUALIFIED_POI_FIELDS = ", ".join(f"p.{field}" for field in POI_FIELDS.split(", "))
+
+
+def _record(row):
+    item = dict(row)
+    item.pop("rank", None)
+    geometry = decode_geometry(item.pop("geom"))
+    item["longitude"], item["latitude"] = geometry.x, geometry.y
+    item["id"] = item.pop("poi_id")
+    item["nameZh"] = item.pop("name_zh")
+    item["aliases"] = json.loads(item["aliases"] or "[]")
+    item["properties"] = json.loads(item["properties"] or "{}")
+    item["geom"] = {"type": "Point", "coordinates": [item["longitude"], item["latitude"]]}
+    return item
 
 
 def search_pois(keyword, category=None, limit=20):
@@ -20,17 +33,16 @@ def search_pois(keyword, category=None, limit=20):
         expression = " AND ".join(f'"{term.replace(chr(34), chr(34) * 2)}"' for term in terms)
         try:
             rows = all_rows(
-                "SELECT p.poi_id AS id, p.name, p.name_zh AS nameZh, p.aliases, p.category, p.subcategory, "
-                "p.longitude, p.latitude, p.address, p.website, p.opening_hours AS openingHours, "
-                "p.wikidata, p.importance FROM poi_fts JOIN poi p ON p.poi_id = poi_fts.rowid "
+                f"SELECT {QUALIFIED_POI_FIELDS}, bm25(poi_fts) AS rank "
+                "FROM poi_fts JOIN poi p ON p.poi_id = poi_fts.rowid "
                 "WHERE poi_fts MATCH ? AND (? IS NULL OR p.category = ?) "
                 "ORDER BY CASE WHEN p.name = ? OR p.name_zh = ? THEN 0 "
                 "WHEN p.name LIKE ? OR p.name_zh LIKE ? THEN 1 ELSE 2 END, "
-                "bm25(poi_fts), p.importance DESC, p.name LIMIT ?",
+                "rank, p.name LIMIT ?",
                 (expression, category, category, keyword, keyword, f"{keyword}%", f"{keyword}%", limit),
             )
             if rows:
-                return rows
+                return [_record(row) for row in rows]
         except sqlite3.OperationalError:
             pass
 
@@ -40,17 +52,18 @@ def search_pois(keyword, category=None, limit=20):
         like = f"%{term}%"
         conditions.append("(name LIKE ? OR name_zh LIKE ? OR aliases LIKE ? OR address LIKE ?)")
         parameters.extend((like, like, like, like))
-    prefix = f"{keyword}%"
-    return all_rows(
+    rows = all_rows(
         f"SELECT {POI_FIELDS} FROM poi WHERE {' AND '.join(conditions)} "
         "AND (? IS NULL OR category = ?) "
         "ORDER BY CASE WHEN name = ? OR name_zh = ? THEN 0 "
         "WHEN name LIKE ? OR name_zh LIKE ? THEN 1 "
         "WHEN name LIKE ? OR name_zh LIKE ? THEN 2 "
-        "WHEN aliases LIKE ? THEN 3 ELSE 4 END, importance DESC, name LIMIT ?",
-        (*parameters, category, category, keyword, keyword, prefix, prefix,
+        "WHEN aliases LIKE ? THEN 3 ELSE 4 END, "
+        "name LIMIT ?",
+        (*parameters, category, category, keyword, keyword, f"{keyword}%", f"{keyword}%",
          f"%{keyword}%", f"%{keyword}%", f"%{keyword}%", limit),
     )
+    return [_record(row) for row in rows]
 
 
 def _distance(longitude, latitude, other_longitude, other_latitude):
@@ -63,17 +76,26 @@ def _distance(longitude, latitude, other_longitude, other_latitude):
 
 def nearby_pois(longitude, latitude, radius, category, limit):
     latitude_delta = radius / 111320
-    longitude_delta = radius / max(111320 * math.cos(math.radians(latitude)), 1000)
+    cosine = math.cos(math.radians(latitude))
+    longitude_delta = radius / max(111320 * cosine, 1000)
     rows = all_rows(
-        f"SELECT {POI_FIELDS.replace('poi_id', 'p.poi_id')} FROM rtree_poi_geom r JOIN poi p ON p.poi_id = r.id "
-        "WHERE r.minx BETWEEN ? AND ? AND r.miny BETWEEN ? AND ? AND (? IS NULL OR p.category = ?) "
-        "ORDER BY p.importance DESC LIMIT 1000",
-        (longitude - longitude_delta, longitude + longitude_delta, latitude - latitude_delta, latitude + latitude_delta, category, category),
+        f"SELECT {QUALIFIED_POI_FIELDS} FROM rtree_poi_geom r JOIN poi p ON p.poi_id = r.id "
+        "WHERE r.minx BETWEEN ? AND ? AND r.miny BETWEEN ? AND ? "
+        "AND (? IS NULL OR p.category = ?) "
+        "ORDER BY (r.minx - ?) * (r.minx - ?) * ? + (r.miny - ?) * (r.miny - ?) LIMIT 1000",
+        (longitude - longitude_delta, longitude + longitude_delta, latitude - latitude_delta,
+         latitude + latitude_delta, category, category, longitude, longitude, cosine * cosine,
+         latitude, latitude),
     )
+    items = []
     for row in rows:
-        row["distance"] = _distance(longitude, latitude, row["longitude"], row["latitude"])
-    return sorted((row for row in rows if row["distance"] <= radius), key=lambda row: (row["distance"], -row["importance"]))[:limit]
+        item = _record(row)
+        item["distance"] = _distance(longitude, latitude, item["longitude"], item["latitude"])
+        if item["distance"] <= radius:
+            items.append(item)
+    return sorted(items, key=lambda item: (item["distance"], item["name"]))[:limit]
 
 
 def poi_by_id(identifier):
-    return one(f"SELECT {POI_FIELDS} FROM poi WHERE poi_id = ?", (identifier,))
+    row = one(f"SELECT {POI_FIELDS} FROM poi WHERE poi_id = ?", (identifier,))
+    return _record(row) if row else None

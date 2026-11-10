@@ -69,6 +69,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { maplibregl } from '@/utils/maplibre.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { MAP_BASE_URL } from '@/utils/request.js'
+import { subwayMapLayers } from '@/modules/travel/utils/subwayMapLayers.js'
 
 const props = defineProps({
   modelValue: Boolean,
@@ -177,13 +178,15 @@ function baseLayers(source) {
     { id: 'route-boundaries', type: 'line', source, 'source-layer': 'boundaries', paint: { 'line-color': '#a9b9be', 'line-width': 0.65, 'line-opacity': 0.72 } },
     { id: 'route-railway-casing', type: 'line', source, 'source-layer': 'roads', minzoom: 4, filter: ['==', ['get', 'kind'], 'rail'], paint: { 'line-color': '#91a9ad', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.1, 14, 5.2], 'line-opacity': 0.7 } },
     { id: 'route-railway', type: 'line', source, 'source-layer': 'roads', minzoom: 4, filter: ['==', ['get', 'kind'], 'rail'], paint: { 'line-color': '#d4a35f', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.55, 14, 2.8], 'line-opacity': 0.92 } },
-    { id: 'route-place-labels', type: 'symbol', source, 'source-layer': 'places', minzoom: 2, layout: { 'text-field': textName, 'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 10, 14] }, paint: { 'text-color': '#263a42', 'text-halo-color': '#f4f7f7', 'text-halo-width': 1.4 } }
+    { id: 'route-place-labels', type: 'symbol', source, 'source-layer': 'places', minzoom: 2, layout: { 'text-field': textName, 'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 10, 14] }, paint: { 'text-color': '#263a42', 'text-halo-color': '#f4f7f7', 'text-halo-width': 1.4 } },
+    ...subwayMapLayers(source, 'route-subway', 'light')
   ]
 }
 
 function createMapStyle() {
   return {
     version: 8,
+    sprite: `${MAP_BASE_URL}/api/subway/sprite`,
     sources: { basemap: { type: 'vector', url: `${MAP_BASE_URL}/api/tiles/tilejson.json` } },
     layers: [
       { id: 'route-background', type: 'background', paint: { 'background-color': '#e8edf0' } },

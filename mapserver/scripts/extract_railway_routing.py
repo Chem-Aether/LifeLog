@@ -16,7 +16,7 @@ from tqdm import tqdm
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from app.settings import RAILWAY_NETWORK_PATH, RAILWAY_ROUTING_PATH
+from app.settings import RAILWAY_ROUTING_PATH
 
 DEFAULT_PBF = ROOT / "data" / "source" / "osm" / "china-260919.osm.pbf"
 BATCH_SIZE = 5000
@@ -251,10 +251,13 @@ def main():
     parser = argparse.ArgumentParser(description="从 OSM PBF 提取可在 QGIS 编辑查看的拓扑铁路网 GeoPackage")
     parser.add_argument("--pbf", type=Path, default=DEFAULT_PBF)
     parser.add_argument("--output", type=Path, default=RAILWAY_ROUTING_PATH)
-    parser.add_argument("--stations", type=Path, default=RAILWAY_NETWORK_PATH)
+    parser.add_argument("--stations", type=Path, default=RAILWAY_ROUTING_PATH,
+                        help="既有 railway_stations 图层；默认从当前 routing GeoPackage 复制")
     args = parser.parse_args()
     if not args.pbf.is_file():
         parser.error(f"找不到 PBF 文件：{args.pbf}")
+    if not args.stations.is_file():
+        parser.error(f"找不到车站数据：{args.stations}；请用 --stations 指定含 railway_stations 图层的 GeoPackage")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     temp_path = args.output.with_name(f"{args.output.stem}.building.gpkg")
     if temp_path.exists():

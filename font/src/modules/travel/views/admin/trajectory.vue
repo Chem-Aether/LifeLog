@@ -1,5 +1,4 @@
 <template>
-  <TrajectoryBatchImportDialog v-model="batchImportVisible" @imported="loadRows" />
   <div v-if="editing" v-loading="loading || saving || importing" class="trajectory-editor">
     <header class="editor-header">
       <div><el-button text @click="requestClose">返回轨迹管理</el-button>
@@ -66,6 +65,7 @@
     </section>
   </div>
   <div v-else v-loading="loading || deleting || importing || exporting" class="trajectory-admin">
+    <input ref="listImportInput" class="gpx-input" type="file" accept=".gpx,.csv,application/gpx+xml,application/xml,text/xml,text/csv" @change="importFileFromList">
     <div class="page-header">
       <div>
         <h1>GPS 轨迹管理</h1>
@@ -119,8 +119,8 @@ import { maplibregl } from '@/utils/maplibre.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { addTrajectory, deleteTrajectories, getTrajectories, getTrajectoryById, updateTrajectory } from '@/modules/travel/apis/travel.js'
 import { MAP_BASE_URL } from '@/utils/request.js'
+import { subwayMapLayers } from '@/modules/travel/utils/subwayMapLayers.js'
 import TravelDataTools from '@/modules/travel/components/TravelDataTools.vue'
-import TrajectoryBatchImportDialog from '@/modules/travel/components/TrajectoryBatchImportDialog.vue'
 import { downloadTrajectoryCsvTemplate, parseTrajectoryFile } from '@/modules/travel/utils/trajectoryImport.js'
 
 const activityOptions = [{ label: '步行', value: 'walk' }, { label: '骑行', value: 'bike' }, { label: '驾车', value: 'drive' }, { label: '公共交通', value: 'transit' }, { label: '火车', value: 'train' }, { label: '飞机', value: 'plane' }, { label: '船舶', value: 'ship' }, { label: '其他', value: 'other' }]
@@ -132,12 +132,13 @@ const keyword = ref(''), activityType = ref(''), dateFilter = ref(''), loading =
 const sortState = ref({ prop: 'startedAt', order: 'desc' })
 const mapElement = ref(null)
 const gpxInput = ref(null)
+const listImportInput = ref(null)
 const selectedPointSequence = ref(null)
 const form = reactive(emptyForm())
 let map, routeSnapshot = '', allowNavigation = false, filterTimer, lastStartTime = ''
 const importing = ref(false)
 const exporting = ref(false)
-const batchImportVisible = ref(false)
+let pendingImportedRecord = null
 const selectedPoint = computed(() => form.points.find(point => point.sequence === selectedPointSequence.value) || null)
 const distanceLabel = computed(() => formatDistance(calculateDistance(form.points)))
 
@@ -158,7 +159,11 @@ async function initializePage() {
       const response = await getTrajectoryById(route.params.id)
       Object.assign(form, response.data, { startedAt: localDateTime(response.data.startedAt), endedAt: localDateTime(response.data.endedAt), points: (response.data.points || []).map(point => ({ ...point, recordedAt: localDateTime(point.recordedAt) })) })
       if (!response.data.points?.length) throw new Error('轨迹采样点为空')
+    } else if (pendingImportedRecord) {
+      Object.assign(form, pendingImportedRecord)
+      pendingImportedRecord = null
     } else Object.assign(form, emptyForm())
+    allowNavigation = false
     lastStartTime = form.startedAt
     selectedPointSequence.value = form.points[0]?.sequence ?? null
     await nextTick()
@@ -184,7 +189,7 @@ function initializeMap() {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   map.on('load', () => {
     map.addSource('trajectory-edit', { type: 'geojson', data: routeFeatureCollection() })
-    map.addLayer({ id: 'trajectory-edit-line', type: 'line', source: 'trajectory-edit', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff5b7d', 'line-width': 2.8, 'line-opacity': 0.98 } })
+    map.addLayer({ id: 'trajectory-edit-line', type: 'line', source: 'trajectory-edit', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff4385', 'line-width': 2, 'line-opacity': 1 } })
     map.addLayer({ id: 'trajectory-edit-points', type: 'circle', source: 'trajectory-edit', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': ['case', ['==', ['get', 'sequence'], selectedPointSequence.value ?? -1], 7, 3.5], 'circle-color': ['case', ['==', ['get', 'sequence'], selectedPointSequence.value ?? -1], '#ff5b7d', '#f29a78'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } })
     drawRoute(); fitRoute()
   })
@@ -222,6 +227,7 @@ function editorMapStyle() {
   const label = ['coalesce', ['get', 'name:zh-Hans'], ['get', 'name']]
   return {
     version: 8,
+    sprite: `${MAP_BASE_URL}/api/subway/sprite`,
     sources: { [source]: { type: 'vector', url: `${MAP_BASE_URL}/api/tiles/tilejson.json`, attribution: '© OpenStreetMap contributors' } },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#e8eff0' } },
@@ -234,7 +240,8 @@ function editorMapStyle() {
       { id: 'editor-buildings', type: 'fill', source, 'source-layer': 'buildings', minzoom: 12, paint: { 'fill-color': '#d4dcdd', 'fill-outline-color': '#bcc9ca' } },
       { id: 'editor-road-labels', type: 'symbol', source, 'source-layer': 'roads', minzoom: 11, layout: { 'symbol-placement': 'line', 'text-field': label, 'text-size': 10 }, paint: { 'text-color': '#617278', 'text-halo-color': '#f7f9f8', 'text-halo-width': 1.3 } },
       { id: 'editor-place-labels-overview', type: 'symbol', source, 'source-layer': 'places', minzoom: 3, maxzoom: 8, filter: ['<', ['get', 'min_zoom'], 8], layout: { 'text-field': label, 'text-size': ['interpolate', ['linear'], ['zoom'], 3, 10, 8, 13], 'text-optional': true }, paint: { 'text-color': '#53686d', 'text-halo-color': '#f7f9f8', 'text-halo-width': 1.5 } },
-      { id: 'editor-place-labels-city', type: 'symbol', source, 'source-layer': 'places', minzoom: 8, filter: ['>=', ['get', 'min_zoom'], 8], layout: { 'text-field': label, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 10, 13, 13], 'text-optional': true }, paint: { 'text-color': '#53686d', 'text-halo-color': '#f7f9f8', 'text-halo-width': 1.5 } }
+      { id: 'editor-place-labels-city', type: 'symbol', source, 'source-layer': 'places', minzoom: 8, filter: ['>=', ['get', 'min_zoom'], 8], layout: { 'text-field': label, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 10, 13, 13], 'text-optional': true }, paint: { 'text-color': '#53686d', 'text-halo-color': '#f7f9f8', 'text-halo-width': 1.5 } },
+      ...subwayMapLayers(source, 'editor-subway', 'light')
     ]
   }
 }
@@ -263,7 +270,34 @@ async function importGpx(event) {
 }
 
 function startTrajectoryImport() {
-  batchImportVisible.value = true
+  listImportInput.value?.click()
+}
+
+async function importFileFromList(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  importing.value = true
+  try {
+    const [parsed] = await parseTrajectoryFile(file)
+    const firstPoint = parsed.points[0]
+    const lastPoint = parsed.points.at(-1)
+    pendingImportedRecord = {
+      ...emptyForm(),
+      name: parsed.name || file.name.replace(/\.(gpx|csv)$/i, ''),
+      activityType: parsed.activityType || 'walk',
+      note: parsed.note || '',
+      startedAt: firstPoint.recordedAt,
+      endedAt: lastPoint.recordedAt,
+      points: parsed.points,
+    }
+    allowNavigation = true
+    await router.push({ name: 'TravelTrajectoryEdit' })
+    ElMessage.success(`已加载 ${parsed.points.length.toLocaleString()} 个采样点，请检查并保存轨迹`)
+  } catch (error) {
+    pendingImportedRecord = null
+    ElMessage.error(error.message || '轨迹文件加载失败')
+  } finally { importing.value = false }
 }
 
 async function exportSelected() {
@@ -357,6 +391,10 @@ function selectPointOffset(offset) {
 }
 async function save() {
   if (!form.name.trim() || !form.startedAt || form.points.length < 2) { ElMessage.warning('请填写名称、开始时间并至少添加两个采样点'); return }
+  if (form.endedAt && new Date(form.endedAt).getTime() < new Date(form.startedAt).getTime()) {
+    ElMessage.warning('结束时间不能早于开始时间')
+    return
+  }
   saving.value = true
   try {
     const payload = { ...form, name: form.name.trim(), startedAt: toIso(form.startedAt), endedAt: form.endedAt ? toIso(form.endedAt) : null, points: form.points.map((point, index) => ({ ...point, sequence: index + 1, recordedAt: toIso(point.recordedAt) })) }

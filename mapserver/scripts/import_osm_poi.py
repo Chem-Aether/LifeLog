@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import osmium
-from shapely import to_wkb
+from shapely import from_wkb, to_wkb
 from shapely.geometry import Point
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -79,7 +79,7 @@ def polygon_centroid(points):
 
 
 def display_name(tags):
-    return tags.get("name:zh-Hans") or tags.get("name:zh") or tags.get("name")
+    return tags.get("name") or tags.get("name:zh-Hans") or tags.get("name:zh")
 
 
 def address(tags):
@@ -92,23 +92,6 @@ def address(tags):
     ])) or None
 
 
-def importance(tags, category, is_area):
-    score = 10
-    if tags.get("wikidata") or tags.get("wikipedia"):
-        score += 30
-    if tags.get("heritage") or tags.get("heritage:operator"):
-        score += 20
-    if category in {"attraction", "museum", "heritage", "entertainment"}:
-        score += 15
-    if tags.get("name:zh") or tags.get("name:zh-Hans"):
-        score += 5
-    if tags.get("website") or tags.get("contact:website"):
-        score += 5
-    if is_area:
-        score += 3
-    return score
-
-
 class PoiHandler(osmium.SimpleHandler):
     def __init__(self, connection, batch_size=2000):
         super().__init__()
@@ -119,10 +102,8 @@ class PoiHandler(osmium.SimpleHandler):
         self.inserted = 0
         self.statement = """
             INSERT OR REPLACE INTO poi (
-                source, source_type, source_id, name, name_zh, aliases, category, subcategory,
-                longitude, latitude, geom, address, website, phone, opening_hours, wikidata, wikipedia,
-                importance, tags_json, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                source, name, name_zh, aliases, geom, address, category, properties
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """
 
     def node(self, node):
@@ -151,21 +132,22 @@ class PoiHandler(osmium.SimpleHandler):
         name = display_name(tags)
         if not classification or not name or not (-180 <= longitude <= 180 and -90 <= latitude <= 90):
             return
-        category, subcategory = classification
-        aliases = ";".join(dict.fromkeys(filter(None, [
-            tags.get("alt_name"), tags.get("short_name"), tags.get("old_name"), tags.get("name:en"),
-        ]))) or None
+        category, _ = classification
+        aliases = list(dict.fromkeys(
+            alias.strip()
+            for value in (tags.get("alt_name"), tags.get("short_name"), tags.get("old_name"), tags.get("name:en"))
+            for alias in (value or "").split(";")
+            if alias.strip()
+        ))
         useful_tags = {key: value for key, value in tags.items() if key in {
             "operator", "religion", "denomination", "heritage", "stars", "fee", "wheelchair",
         }}
+        properties = useful_tags
         self.pending.append((
-            "osm", source_type, str(source_id), name, tags.get("name:zh-Hans") or tags.get("name:zh"),
-            aliases, category, subcategory, longitude, latitude, gpkg_point(longitude, latitude), address(tags),
-            tags.get("website") or tags.get("contact:website"),
-            tags.get("phone") or tags.get("contact:phone"), tags.get("opening_hours"),
-            tags.get("wikidata"), tags.get("wikipedia"), importance(tags, category, is_area),
-            json.dumps(useful_tags, ensure_ascii=False, separators=(",", ":")) if useful_tags else None,
-            datetime.now(timezone.utc).isoformat(),
+            "osm", name, tags.get("name:zh-Hans") or tags.get("name:zh"),
+            json.dumps(aliases, ensure_ascii=False, separators=(",", ":")),
+            gpkg_point(longitude, latitude), address(tags), category,
+            json.dumps(properties, ensure_ascii=False, separators=(",", ":")),
         ))
         if len(self.pending) >= self.batch_size:
             self.flush()
@@ -224,42 +206,48 @@ def create_schema(connection):
         DROP TABLE IF EXISTS poi;
         CREATE TABLE poi (
             poi_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            source TEXT NOT NULL, source_type TEXT NOT NULL, source_id TEXT NOT NULL,
-            name TEXT NOT NULL, name_zh TEXT, aliases TEXT, category TEXT NOT NULL,
-            subcategory TEXT NOT NULL, longitude REAL NOT NULL, latitude REAL NOT NULL,
-            address TEXT, website TEXT, phone TEXT, opening_hours TEXT,
-            wikidata TEXT, wikipedia TEXT, importance INTEGER NOT NULL DEFAULT 0,
-            tags_json TEXT, updated_at TEXT NOT NULL, geom POINT NOT NULL,
-            UNIQUE(source, source_type, source_id)
+            name TEXT NOT NULL, name_zh TEXT, aliases TEXT NOT NULL,
+            geom POINT NOT NULL, address TEXT, category TEXT NOT NULL,
+            properties TEXT NOT NULL, source TEXT NOT NULL
         );
-        CREATE INDEX idx_poi_category ON poi(category, subcategory);
-        CREATE INDEX idx_poi_importance ON poi(importance DESC);
+        CREATE INDEX idx_poi_category ON poi(category);
+        CREATE INDEX idx_poi_source ON poi(source);
         CREATE VIRTUAL TABLE rtree_poi_geom USING rtree(id,minx,maxx,miny,maxy);
     """)
 
 
 def build_indexes(connection):
     print("正在执行近距离同名去重和构建搜索索引...", flush=True)
-    connection.execute("""
-        DELETE FROM poi WHERE poi_id IN (
-            SELECT poi_id FROM (
-                SELECT poi_id, ROW_NUMBER() OVER (
-                    PARTITION BY lower(name), category, round(longitude, 3), round(latitude, 3)
-                    ORDER BY importance DESC, poi_id
-                ) AS duplicate_rank FROM poi
-            ) WHERE duplicate_rank > 1
-        )
-    """)
+    duplicates = set()
+    seen = set()
+    rows = connection.execute("""
+        SELECT poi_id, name, category, geom FROM poi ORDER BY poi_id
+    """).fetchall()
+    bounds = [float("inf"), float("inf"), float("-inf"), float("-inf")]
+    spatial_rows = []
+    for poi_id, name, category, geom in rows:
+        point = from_wkb(geom[8:])
+        key = (name.casefold(), category, round(point.x, 3), round(point.y, 3))
+        if key in seen:
+            duplicates.add(poi_id)
+            continue
+        seen.add(key)
+        spatial_rows.append((poi_id, point.x, point.x, point.y, point.y))
+        bounds[0] = min(bounds[0], point.x)
+        bounds[1] = min(bounds[1], point.y)
+        bounds[2] = max(bounds[2], point.x)
+        bounds[3] = max(bounds[3], point.y)
+    if duplicates:
+        connection.executemany("DELETE FROM poi WHERE poi_id=?", ((poi_id,) for poi_id in duplicates))
     connection.executescript("""
         CREATE VIRTUAL TABLE poi_fts USING fts5(name, name_zh, aliases, tokenize='trigram');
         INSERT INTO poi_fts(rowid, name, name_zh, aliases)
-        SELECT poi_id, name, coalesce(name_zh, ''), coalesce(aliases, '') FROM poi;
-        INSERT INTO rtree_poi_geom SELECT poi_id, longitude, longitude, latitude, latitude FROM poi;
+        SELECT poi_id, name, coalesce(name_zh, ''), aliases FROM poi;
         DELETE FROM gpkg_contents WHERE table_name='poi';
         DELETE FROM gpkg_geometry_columns WHERE table_name='poi';
         DELETE FROM gpkg_extensions WHERE table_name='poi';
     """)
-    bounds = connection.execute("SELECT min(longitude),min(latitude),max(longitude),max(latitude) FROM poi").fetchone()
+    connection.executemany("INSERT INTO rtree_poi_geom VALUES (?,?,?,?,?)", spatial_rows)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     connection.execute(
         "INSERT INTO gpkg_contents VALUES ('poi','features','POI','OpenStreetMap points',?,?,?,?,?,4326)",
@@ -283,7 +271,6 @@ def build_indexes(connection):
         END;
         CREATE TRIGGER rtree_poi_geom_update AFTER UPDATE OF geom ON poi BEGIN
             INSERT OR REPLACE INTO rtree_poi_geom VALUES (NEW.poi_id,ST_MinX(NEW.geom),ST_MaxX(NEW.geom),ST_MinY(NEW.geom),ST_MaxY(NEW.geom));
-            UPDATE poi SET longitude=ST_X(NEW.geom),latitude=ST_Y(NEW.geom) WHERE poi_id=NEW.poi_id;
         END;
         CREATE TRIGGER rtree_poi_geom_delete AFTER DELETE ON poi BEGIN
             DELETE FROM rtree_poi_geom WHERE id=OLD.poi_id;
