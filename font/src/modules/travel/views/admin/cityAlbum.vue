@@ -29,7 +29,7 @@
     </div>
 
     <div v-else-if="activeCity" class="album-layout">
-      <aside class="city-navigation" aria-label="城市列表">
+      <aside class="city-navigation" aria-label="城市列表" @wheel="scrollCityNavigation">
         <div class="city-navigation-heading">城市分组 <span>{{ cities.length }}</span></div>
         <button
           v-for="city in cities"
@@ -160,6 +160,17 @@ function markPhotoLoaded(key) {
   loadedPhotoKeys.value = new Set(loadedPhotoKeys.value).add(key)
 }
 
+function scrollCityNavigation(event) {
+  const element = event.currentTarget
+  if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+  const maxScroll = element.scrollWidth - element.clientWidth
+  const nextScroll = Math.max(0, Math.min(maxScroll, element.scrollLeft + event.deltaY))
+  if (nextScroll !== element.scrollLeft) {
+    event.preventDefault()
+    element.scrollLeft = nextScroll
+  }
+}
+
 watch(activeCity, city => { if (city) activeCityKey.value = city.key }, { immediate: true })
 
 onMounted(async () => {
@@ -213,7 +224,7 @@ onMounted(async () => {
   .page-header { align-items:flex-start; flex-direction:column; gap:10px; }.album-summary { gap:13px; }
   .album-toolbar { align-items:stretch; }.album-search { min-width:0; flex:1; }.year-select { flex:0 0 124px; }
   .album-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
-  .city-navigation { position:static; display:flex; max-height:none; gap:5px; overflow-x:auto; padding:8px; scrollbar-width:thin; }.city-navigation::-webkit-scrollbar { height:4px; }.city-navigation-heading { display:none; }
+  .city-navigation { position:static; display:flex; max-height:none; gap:5px; overflow-x:auto; padding:8px; overscroll-behavior-x:contain; scrollbar-width:thin; }.city-navigation::-webkit-scrollbar { height:4px; }.city-navigation-heading { display:none; }
   .city-option { width:auto; min-width:145px; flex:0 0 auto; }.city-option-arrow { display:none; }
   .gallery-heading { margin-bottom:10px; }.photo-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 }

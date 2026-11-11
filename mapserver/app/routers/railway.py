@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Body, HTTPException, Query
 
-from ..services.railway_network import search_stations
-from ..services.railway import sample_route
+from ..services.railway_stations import search_stations
+from ..services.railway_routing import sample_route
 from ..utils.models import RailwayRouteRequest
 from ..utils.responses import payload
 

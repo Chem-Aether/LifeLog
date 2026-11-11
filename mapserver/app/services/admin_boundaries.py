@@ -4,8 +4,8 @@ from functools import lru_cache
 
 from shapely.geometry import Point, mapping
 
-from ..settings import ADMIN_BOUNDARIES_PATH
-from ..utils.geopackage import decode_geometry
+from app.settings import ADMIN_BOUNDARIES_PATH
+from app.utils.geopackage import decode_geometry
 
 
 def _connect():

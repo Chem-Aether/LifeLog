@@ -1,46 +1,32 @@
-import os
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = Path(os.getenv("MAP_CONFIG", ROOT / "config" / "application.json")).resolve()
 
+with Path("config/application.json").open("r", encoding="utf-8") as file:
+    CONFIG = json.load(file)
 
-def _load_config() -> dict:
-    with CONFIG_PATH.open("r", encoding="utf-8") as stream:
-        return json.load(stream)
+SERVER = CONFIG["server"]
+STORAGE = CONFIG["storage"]
+TILES = CONFIG["tiles"]
 
+HOST = SERVER["host"]
+PORT = SERVER["port"]
+CORS_ORIGINS = SERVER["cors"]["origins"]
+CORS_METHODS = SERVER["cors"]["methods"]
+CORS_HEADERS = SERVER["cors"]["headers"]
 
-def _resolve_path(value: str) -> Path:
-    path = Path(value)
-    return (path if path.is_absolute() else ROOT / path).resolve()
+DATA_DIR = Path(STORAGE["data_dir"]).resolve()
+POI_PATH = Path(STORAGE["poi"]).resolve()
+RAILWAY_ROUTING_PATH = Path(STORAGE["railway_routing"]).resolve()
+ADMIN_BOUNDARIES_PATH = Path(STORAGE["admin_boundaries"]).resolve()
+AIRPORTS_PATH = Path(STORAGE["airports"]).resolve()
+SUBWAY_PATH = Path(STORAGE["subway"]).resolve()
 
-
-CONFIG = _load_config()
-SERVER = CONFIG.get("server", {})
-STORAGE = CONFIG.get("storage", {})
-TILES = CONFIG.get("tiles", {})
-INTEGRATIONS = CONFIG.get("integrations", {})
-CORS = SERVER.get("cors", {})
-HOST = os.getenv("MAP_HOST", str(SERVER.get("host", "127.0.0.1")))
-PORT = int(os.getenv("MAP_PORT", SERVER.get("port", 8765)))
-DATA_DIR = _resolve_path(os.getenv("MAP_DATA_DIR", str(STORAGE.get("data_dir", "data"))))
-POI_PATH = _resolve_path(os.getenv("MAP_POI", str(STORAGE.get("poi", "data/poi.gpkg"))))
-RAILWAY_ROUTING_PATH = _resolve_path(os.getenv("MAP_RAILWAY_ROUTING", str(STORAGE.get("railway_routing", "data/railway.gpkg"))))
-ADMIN_BOUNDARIES_PATH = _resolve_path(os.getenv("MAP_ADMIN_BOUNDARIES", str(STORAGE.get("admin_boundaries", "data/boundaries.gpkg"))))
-AIRPORTS_PATH = _resolve_path(os.getenv("MAP_AIRPORTS", str(STORAGE.get("airports", "data/airports.gpkg"))))
-SUBWAY_PATH = _resolve_path(os.getenv("MAP_SUBWAY", str(STORAGE.get("subway", "data/subway.gpkg"))))
-TILE_CACHE_SIZE = int(os.getenv("MAP_TILE_CACHE_SIZE", TILES.get("cache_size", 512)))
-TILE_MIN_ZOOM = int(TILES.get("min_zoom", 0))
-TILE_MAX_ZOOM = int(TILES.get("max_zoom", 18))
-CORS_ORIGINS = CORS.get("origins", ["*"])
-CORS_METHODS = CORS.get("methods", ["GET", "POST", "HEAD", "OPTIONS"])
-CORS_HEADERS = CORS.get("headers", ["*"])
-SPYDERSERVER_BASE_URL = os.getenv(
-    "SPYDERSERVER_BASE_URL",
-    INTEGRATIONS.get("spyderserver", {}).get("base_url", "http://127.0.0.1:8082"),
-).rstrip("/")
+TILE_CACHE_SIZE = TILES["cache_size"]
+TILE_MIN_ZOOM = TILES["min_zoom"]
+TILE_MAX_ZOOM = TILES["max_zoom"]
+SPYDERSERVER_BASE_URL = CONFIG["integrations"]["spyderserver"]["base_url"].rstrip("/")
 
 
 def load_tile_sources() -> list[dict]:
-    return _load_config().get("tiles", {}).get("sources", [])
+    return TILES["sources"]

@@ -1,15 +1,15 @@
 <template>
   <div class="account-shell">
-    <aside class="account-side">
-      <RouterLink class="brand" to="/home">
-        <span class="brand-mark">L</span>
-        <span>LifeLog<small>账户中心</small></span>
-      </RouterLink>
-      <nav class="side-actions" aria-label="账户导航">
-        <RouterLink to="/home" class="side-link"><el-icon><HomeFilled /></el-icon><span>返回总览</span></RouterLink>
-        <button class="side-link danger" type="button" @click="logout"><el-icon><SwitchButton /></el-icon><span>退出登录</span></button>
+    <header class="account-topbar">
+      <div class="topbar-brand">
+        <RouterLink class="brand-mark" to="/home" aria-label="LifeLog 首页">L</RouterLink>
+        <div class="breadcrumb"><RouterLink to="/home">LifeLog</RouterLink><el-icon><ArrowRight /></el-icon><strong>账户管理</strong></div>
+      </div>
+      <nav class="topbar-actions" aria-label="账户操作">
+        <RouterLink to="/home" class="topbar-link"><el-icon><HomeFilled /></el-icon><span>返回总览</span></RouterLink>
+        <el-button text class="logout-button" @click="logout"><el-icon><SwitchButton /></el-icon><span>退出登录</span></el-button>
       </nav>
-    </aside>
+    </header>
 
     <main class="account-main">
       <header class="page-header">
@@ -74,7 +74,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { HomeFilled, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowRight, HomeFilled, SwitchButton } from '@element-plus/icons-vue'
 import { getCurrentUser, updateCurrentUser, updatePassword } from '@/apis/auth.js'
 
 const router = useRouter()
@@ -143,15 +143,18 @@ onMounted(loadProfile)
 </script>
 
 <style scoped>
-.account-shell { min-height:100vh; display:grid; grid-template-columns:236px minmax(0,1fr); background:#f5f7f8; color:#263a42; }
-.account-side { position:sticky; top:0; height:100vh; display:flex; flex-direction:column; padding:25px 16px 16px; border-right:1px solid #e2e9eb; background:#fff; }
-.brand { display:flex; align-items:center; gap:11px; padding:0 8px 29px; color:#203a42; font-size:16px; font-weight:700; text-decoration:none; }
-.brand-mark { display:grid; width:36px; height:36px; place-items:center; border-radius:8px; color:#fff; background:#198b88; font-family:Georgia,serif; font-size:22px; }
-.brand small { display:block; margin-top:3px; color:#84949a; font-size:11px; font-weight:400; }
-.side-actions { display:grid; gap:5px; }
-.side-link { display:flex; min-height:42px; align-items:center; gap:11px; padding:0 12px; border:0; border-radius:6px; background:transparent; color:#61747b; font:inherit; font-size:13px; text-align:left; text-decoration:none; cursor:pointer; }
-.side-link:hover { color:#176d6b; background:#f1f7f6; }
-.side-link.danger:hover { color:#bd5d54; background:#fff2f1; }
+.account-shell { min-height:100vh; background:#f5f7f8; color:#263a42; }
+.account-topbar { height:60px; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:0 38px; border-bottom:1px solid #e5ebed; background:rgba(255,255,255,.78); }
+.topbar-brand,.breadcrumb,.topbar-actions,.topbar-link { display:flex; align-items:center; }
+.topbar-brand { gap:12px; }
+.brand-mark { display:grid; width:36px; height:36px; flex:0 0 auto; place-items:center; border-radius:8px; color:#fff; background:#198b88; font-family:Georgia,serif; font-size:22px; font-weight:700; text-decoration:none; }
+.breadcrumb { gap:9px; color:#8a9ba1; font-size:12px; }
+.breadcrumb a { color:inherit; text-decoration:none; }
+.breadcrumb a:hover { color:#176d6b; }
+.breadcrumb strong { color:#435960; font-weight:600; }
+.topbar-actions { gap:8px; }
+.topbar-link,.logout-button { gap:6px; color:#71858b; font-size:12px; text-decoration:none; }
+.topbar-link:hover,.logout-button:hover { color:#176d6b; }
 .account-main { min-width:0; width:min(980px,100%); margin:0 auto; padding:43px 38px 28px; }
 .page-header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding-bottom:28px; border-bottom:1px solid #e2e9eb; }
 .section-eyebrow { color:#198b88; font-size:12px; font-weight:650; }
@@ -176,11 +179,13 @@ onMounted(loadProfile)
 .settings-panel :deep(.el-form-item__label) { color:#53676e; font-size:12px; font-weight:600; }
 .settings-panel :deep(.el-button--primary) { min-height:36px; padding:0 16px; border-color:#198b88; border-radius:5px; background:#198b88; }
 @media(max-width:760px) {
-  .account-shell { display:block; }
-  .account-side { position:static; height:auto; padding:12px 14px; border-right:0; border-bottom:1px solid #e2e9eb; }
-  .brand { padding:0 2px 12px; }
-  .side-actions { display:flex; gap:5px; overflow-x:auto; }
-  .side-link { flex:0 0 auto; min-height:36px; padding:0 10px; font-size:12px; }
+  .account-topbar { height:52px; padding:0 17px; }
+  .topbar-brand { gap:8px; }
+  .brand-mark { width:30px; height:30px; border-radius:7px; font-size:18px; }
+  .breadcrumb { gap:6px; }
+  .topbar-link span,.logout-button span { display:none; }
+  .topbar-actions { gap:4px; }
+  .topbar-link,.logout-button { justify-content:center; width:34px; height:34px; }
   .account-main { padding:27px 17px 22px; }
   .page-header h1 { font-size:23px; }
   .profile-panel,.settings-grid { grid-template-columns:1fr; flex-direction:column; }

@@ -1,7 +1,15 @@
-import math
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import sys
 
 import requests
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from mapserver.app.utils.geopackage import gcj02_to_wgs84
 
 
 TRAIN_DETAIL_URL = "https://mobile.12306.cn/wxxcx/wechat/main/travelServiceQrcodeTrainInfo"
@@ -14,8 +22,6 @@ TRAIN_SEARCH_URL = "https://search.12306.cn/search/v1/train/search"
 TRAIN_QUERY_URL = "https://kyfw.12306.cn/otn/queryTrainInfo/query"
 TRAIN_QUERY_INIT_URL = "https://kyfw.12306.cn/otn/queryTrainInfo/init"
 
-_GCJ_A = 6378245.0
-_GCJ_EE = 0.00669342162296594323
 _SHANGHAI_TIMEZONE = timezone(timedelta(hours=8))
 
 HEADERS = {
@@ -120,54 +126,6 @@ def _map_line_point(point):
     if not (-180 <= longitude <= 180 and -90 <= latitude <= 90):
         return None
     return list(gcj02_to_wgs84(longitude, latitude))
-
-
-def gcj02_to_wgs84(longitude, latitude):
-    """Convert a GCJ-02 point from 12306 to WGS-84 for OSM map alignment."""
-    transformed_longitude, transformed_latitude = longitude, latitude
-    for _ in range(8):
-        offset_longitude, offset_latitude = _gcj02_offset(transformed_longitude, transformed_latitude)
-        corrected_longitude = longitude - offset_longitude
-        corrected_latitude = latitude - offset_latitude
-        if abs(corrected_longitude - transformed_longitude) < 1e-7 and abs(
-            corrected_latitude - transformed_latitude
-        ) < 1e-7:
-            transformed_longitude, transformed_latitude = corrected_longitude, corrected_latitude
-            break
-        transformed_longitude, transformed_latitude = corrected_longitude, corrected_latitude
-    return transformed_longitude, transformed_latitude
-
-
-def _gcj02_offset(longitude, latitude):
-    x, y = longitude - 105.0, latitude - 35.0
-    latitude_offset = _transform_latitude(x, y)
-    longitude_offset = _transform_longitude(x, y)
-    radians = latitude / 180.0 * 3.141592653589793
-    magic = 1 - _GCJ_EE * math.sin(radians) ** 2
-    sqrt_magic = magic ** 0.5
-    latitude_offset = latitude_offset * 180.0 / (
-        (_GCJ_A * (1 - _GCJ_EE)) / (magic * sqrt_magic) * math.pi
-    )
-    longitude_offset = longitude_offset * 180.0 / (
-        _GCJ_A / sqrt_magic * math.cos(radians) * math.pi
-    )
-    return longitude_offset, latitude_offset
-
-
-def _transform_latitude(x, y):
-    value = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * math.sqrt(abs(x))
-    value += (20 * math.sin(6 * x * math.pi) + 20 * math.sin(2 * x * math.pi)) * 2 / 3
-    value += (20 * math.sin(y * math.pi) + 40 * math.sin(y / 3 * math.pi)) * 2 / 3
-    value += (160 * math.sin(y / 12 * math.pi) + 320 * math.sin(y * math.pi / 30)) * 2 / 3
-    return value
-
-
-def _transform_longitude(x, y):
-    value = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * math.sqrt(abs(x))
-    value += (20 * math.sin(6 * x * math.pi) + 20 * math.sin(2 * x * math.pi)) * 2 / 3
-    value += (20 * math.sin(x * math.pi) + 40 * math.sin(x / 3 * math.pi)) * 2 / 3
-    value += (150 * math.sin(x / 12 * math.pi) + 300 * math.sin(x / 30 * math.pi)) * 2 / 3
-    return value
 
 
 def get_train_map_line(train_code):

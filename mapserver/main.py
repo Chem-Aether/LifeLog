@@ -8,9 +8,9 @@ from app.utils.responses import payload
 
 
 app = FastAPI(
-    title="EastBill Geographic Service",
+    title="地理底图服务",
     version="1.0.0",
-    description="Offline PMTiles, POI search and administrative geocoding service.",
+    description="承担系统底图离线服务",
 )
 app.add_middleware(
     CORSMiddleware,

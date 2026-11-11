@@ -8,7 +8,7 @@ from contextlib import closing
 from shapely import from_wkb
 
 from ..integrations.spyderserver import get_train_map_line
-from .railway_network import connect_railway_data, decode_geometry
+from .railway_stations import connect_railway_data, decode_geometry
 
 
 def _distance(a, b):
