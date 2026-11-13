@@ -12,6 +12,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -26,39 +27,39 @@ public class FootSpotService {
         this.objectMapper = objectMapper;
     }
 
-    /** 查询全部符合条件的足迹；行政区路径由调用方按编码查询。 */
-    public List<FootSpot> findAll(FootSpotQueryDTO query) {
-        validateVisitType(query.getVisitType());
-        List<FootSpot> spots = mapper.searchRecords(type(query.getVisitType()), nullable(query.getLocationType()),
-                like(query.getKeyword()), query.getYear(), null, sortColumn(query.getSortBy()), normalizeSortOrder(query.getSortOrder()));
-        spots.forEach(this::hydrate);
-        return spots;
-    }
-
-    /** 分页查询足迹；行政区路径和名称解析由调用方负责。 */
-    public Map<String, Object> findPage(FootSpotQueryDTO query) {
+    /** 统一查询足迹；分页参数可选，返回结构保持一致。 */
+    public Map<String, Object> query(FootSpotQueryDTO query) {
         Integer page = query.getPage();
         Integer pageSize = query.getPageSize();
-        if (page == null || pageSize == null || page < 1 || pageSize < 1 || pageSize > 100) {
+        if ((page == null) != (pageSize == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "页码和每页记录数必须同时提供");
+        }
+        if (page != null && (page < 1 || pageSize < 1 || pageSize > 100)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分页参数无效");
         }
         validateVisitType(query.getVisitType());
         String type = type(query.getVisitType());
         String locationType = nullable(query.getLocationType());
         String keyword = like(query.getKeyword());
-        List<String> regionIds = query.getRegionIds();
-        long total = mapper.countRecords(type, locationType, keyword, regionIds, query.getYear());
-        List<FootSpot> records = mapper.selectPage(type, locationType, keyword, query.getYear(), regionIds,
-                sortColumn(query.getSortBy()), normalizeSortOrder(query.getSortOrder()), pageSize, (page - 1L) * pageSize);
+        String regionKeyword = like(query.getRegionKeyword());
+        long total;
+        List<FootSpot> records;
+        if (page == null) {
+            records = mapper.searchRecords(type, locationType, keyword, query.getYear(), regionKeyword,
+                    sortColumn(query.getSortBy()), normalizeSortOrder(query.getSortOrder()));
+            total = records.size();
+        } else {
+            total = mapper.countRecords(type, locationType, keyword, regionKeyword, query.getYear());
+            records = mapper.selectPage(type, locationType, keyword, query.getYear(), regionKeyword,
+                    sortColumn(query.getSortBy()), normalizeSortOrder(query.getSortOrder()), pageSize, (page - 1L) * pageSize);
+        }
         records.forEach(this::hydrate);
-        return Map.of("records", records, "total", total, "page", page, "pageSize", pageSize);
-    }
-
-    /** 返回符合其他筛选条件的不同行政区编码，供前端批量解析路径。 */
-    public List<String> findRegionIds(FootSpotQueryDTO query) {
-        validateVisitType(query.getVisitType());
-        return mapper.selectRegionIds(type(query.getVisitType()), nullable(query.getLocationType()),
-                like(query.getKeyword()), query.getYear());
+        Map<String, Object> result = new HashMap<>();
+        result.put("records", records);
+        result.put("total", total);
+        result.put("page", page);
+        result.put("pageSize", pageSize);
+        return result;
     }
 
     public FootSpot findById(Long id) {
@@ -91,7 +92,11 @@ public class FootSpotService {
         validate(spot);
         prepare(spot);
         spot.setFootprintId(null);
-        if (spot.getLongitude() == null) spot.setRegionId(null);
+        if (spot.getRegionPath() == null) spot.setRegionPath(List.of());
+        if (spot.getLongitude() == null) {
+            spot.setRegionId(null);
+            spot.setRegionPath(List.of());
+        }
         mapper.insert(spot);
         mapper.updateLocation(spot.getFootprintId(), spot.getLongitude(), spot.getLatitude());
         return findById(spot.getFootprintId());
@@ -106,8 +111,13 @@ public class FootSpotService {
         boolean coordinatesChanged = !Objects.equals(existing.getLongitude(), spot.getLongitude())
                 || !Objects.equals(existing.getLatitude(), spot.getLatitude());
         spot.setFootprintId(id);
-        if (!coordinatesChanged) spot.setRegionId(existing.getRegionId());
-        else if (spot.getLongitude() == null) spot.setRegionId(null);
+        if (spot.getLongitude() == null) {
+            spot.setRegionId(null);
+            spot.setRegionPath(List.of());
+        } else if (!coordinatesChanged) {
+            spot.setRegionId(existing.getRegionId());
+            spot.setRegionPath(existing.getRegionPath());
+        } else if (spot.getRegionPath() == null) spot.setRegionPath(List.of());
         mapper.updateById(spot);
         mapper.updateLocation(id, spot.getLongitude(), spot.getLatitude());
         return findById(id);

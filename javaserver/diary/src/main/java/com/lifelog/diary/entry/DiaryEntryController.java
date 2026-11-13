@@ -1,6 +1,8 @@
 package com.lifelog.diary.entry;
 
 import com.lifelog.common.api.Result;
+import com.lifelog.diary.weather.DiaryWeatherCatalog;
+import com.lifelog.diary.weather.DiaryWeatherSpriteCache;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -10,19 +12,48 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.CacheControl;
 
 /** 提供日记条目、年份和统计摘要的 HTTP 接口。 */
 @RestController
 @RequestMapping("/diary")
 public class DiaryEntryController {
     private final DiaryEntryService service;
+    private final DiaryWeatherCatalog weatherCatalog;
+    private final DiaryWeatherSpriteCache weatherSpriteCache;
 
     /**
      * 创建日记服务控制器。
      * @param service 日记条目业务服务
      */
-    public DiaryEntryController(DiaryEntryService service) {
+    public DiaryEntryController(DiaryEntryService service, DiaryWeatherCatalog weatherCatalog,
+                                DiaryWeatherSpriteCache weatherSpriteCache) {
         this.service = service;
+        this.weatherCatalog = weatherCatalog;
+        this.weatherSpriteCache = weatherSpriteCache;
+    }
+
+    /** 返回日记天气选项，由服务端天气配置统一维护。 */
+    @GetMapping("/weather")
+    public ResponseEntity<Result> weatherOptions() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Result.success(weatherCatalog.options()));
+    }
+
+    /** 返回天气精灵图的裁切坐标。 */
+    @GetMapping("/weather/sprite.json")
+    public ResponseEntity<Result> weatherSpriteIndex() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Result.success(weatherSpriteCache.index()));
+    }
+
+    /** 返回启动时生成并缓存的天气精灵图。 */
+    @GetMapping(value = "/weather/sprite.png", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> weatherSprite() {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore())
+                .body(weatherSpriteCache.image());
     }
 
     /**

@@ -35,9 +35,10 @@ import { getAllTrains } from '@/modules/travel/apis/trainTickets.js'
 import { toFlightTrip, toTrainTrip } from '@/modules/travel/utils/tripView.js'
 import { getFootprintRegion } from '@/modules/travel/utils/footprintRegion.js'
 import { smoothTrajectoryGeometry } from '@/modules/travel/utils/trajectorySmoothing.js'
+import { loadFootprintIconSprite } from '@/modules/travel/utils/footprintIconSprite.js'
 import { subwayMapLayers } from '@/modules/travel/utils/subwayMapLayers.js'
 import { useTravleStore } from '@/modules/travel/stores/TravelStore.js'
-import { footprintCategoryOptions, getFootprintCategoryIcon } from '@/modules/travel/stores/footprintCategories.js'
+import { footprintCategoryOptions, getFootprintCategoryIcon, loadFootprintCategories } from '@/modules/travel/stores/footprintCategories.js'
 import { MAP_BASE_URL } from '@/utils/request.js'
 
 const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] }
@@ -70,7 +71,7 @@ let footprintFeatures = EMPTY_COLLECTION
 let trajectoryFeatures = EMPTY_COLLECTION
 let trajectoryRequestId = 0
 let trajectoryRequestTimer
-const footprintIconLoads = new Map()
+let footprintIconsPromise
 let footprintUpdateId = 0
 let travelLayersPromise
 let planeAnimationFrame = 0
@@ -291,7 +292,7 @@ function addTravelLayers() {
 }
 
 async function buildTravelLayers() {
-  await ensureFootprintIcons(visibleFootprintRecords)
+  await ensureFootprintIcons()
   addPlaneIcon()
   map.addSource('explored-cities', { type: 'geojson', data: exploredRegions })
   map.addSource('travel-lines', { type: 'geojson', data: EMPTY_COLLECTION })
@@ -352,7 +353,7 @@ async function buildTravelLayers() {
     filter: ['!', ['has', 'point_count']],
     layout: {
       'icon-image': ['get', 'iconKey'],
-      'icon-size': 0.9,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], FOOTPRINT_DETAIL_ZOOM, 0.5, 12, 0.58, 16, 0.66],
       'icon-anchor': 'center',
       'icon-allow-overlap': true,
       'icon-ignore-placement': true
@@ -361,33 +362,30 @@ async function buildTravelLayers() {
   updateMode()
 }
 
-async function ensureFootprintIcons(records) {
-  const categories = new Map(records.map(item => {
-    const category = getFootprintCategoryIcon(item.locationType)
-    return [category.icon, category]
-  }))
-  for (const fallback of footprintCategoryOptions.filter(item => item.value === 'other_place')) {
-    categories.set(fallback.icon, fallback)
+async function ensureFootprintIcons() {
+  const categories = new Map(footprintCategoryOptions.value.map(category => [category.icon, category]))
+  if (!footprintIconsPromise) {
+    footprintIconsPromise = loadFootprintIconSprite().catch(error => {
+      footprintIconsPromise = null
+      throw error
+    })
   }
-  await Promise.all([...categories.values()].map(async category => {
-    if (map.hasImage(category.icon)) return
-    if (!footprintIconLoads.has(category.icon)) {
-      footprintIconLoads.set(category.icon, (async () => {
-        const image = new Image()
-        image.src = category.iconUrl
-        await image.decode()
-        const canvas = document.createElement('canvas')
-        canvas.width = image.naturalWidth
-        canvas.height = image.naturalHeight
-        const context = canvas.getContext('2d', { willReadFrequently: true })
-        context.drawImage(image, 0, 0)
-        if (!map.hasImage(category.icon)) {
-          map.addImage(category.icon, context.getImageData(0, 0, canvas.width, canvas.height), { pixelRatio: 2 })
-        }
-      })())
+  try {
+    const { metadata, image } = await footprintIconsPromise
+    for (const category of categories.values()) {
+      if (map.hasImage(category.icon)) continue
+      const icon = metadata[category.icon]
+      if (!icon) continue
+      const canvas = document.createElement('canvas')
+      canvas.width = icon.width
+      canvas.height = icon.height
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      context.drawImage(image, icon.x, icon.y, icon.width, icon.height, 0, 0, icon.width, icon.height)
+      map.addImage(category.icon, context.getImageData(0, 0, icon.width, icon.height), { pixelRatio: icon.pixelRatio || 2 })
     }
-    await footprintIconLoads.get(category.icon)
-  }))
+  } catch (error) {
+    console.warn('足迹图标精灵图加载失败', error)
+  }
 }
 
 function validCoordinates(item) {
@@ -628,7 +626,7 @@ function loadLayerData(layer, year) {
     if (layer === 'foot') {
       const response = await getFootprints(year === 'all' ? {} : { year })
       if (String(props.selectedYear) !== year) return
-      footprintRecords = await enrichFootprintRegions(response?.data || [])
+      footprintRecords = await enrichFootprintRegions(response?.data?.records || [])
       if (String(props.selectedYear) !== year) return
     } else if (layer === 'flight') {
       const flights = await getAllFlights(year)
@@ -714,7 +712,6 @@ async function updateTravelDataByYear() {
   if (updateId !== footprintUpdateId) return
 
   exploredRegions = nextRegions
-  if (map?.isStyleLoaded()) await ensureFootprintIcons(visibleFootprintRecords)
   footprintFeatures = {
     type: 'FeatureCollection',
     features: visibleFootprintRecords.filter(item => item.visitType !== 'transit' && validCoordinates(item)).map(item => ({
@@ -734,6 +731,11 @@ async function updateTravelDataByYear() {
 }
 
 onMounted(async () => {
+  try {
+    await loadFootprintCategories()
+  } catch (error) {
+    console.error('足迹分类配置加载失败', error)
+  }
   map = new maplibregl.Map({
     container: mapContainer.value,
     style: createStyle(),

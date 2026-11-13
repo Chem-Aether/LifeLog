@@ -8,7 +8,7 @@
 - 启动类：`com.lifelog.travel.TravelServiceApplication`
 - 数据库：PostgreSQL/PostGIS `travel`
 - 数据库创建脚本：`database/init.sql`（仅在数据库不存在时创建）
-- 地图服务地址在 `src/main/resources/application.yml` 配置，可用 `MAP_BASE_URL` 覆盖；足迹地理服务由 Travel 后端调用 MapServer。铁路站点搜索、铁路轨迹生成由前端直接调用 MapServer，地址由 `VITE_MAP_BASE_URL` 配置。前端按车次查询途经站时直接调用 SpiderServer，地址由 `VITE_SPIDER_BASE_URL` 配置。
+- 行政区边界、地理编码和铁路空间数据由前端直接调用 MapServer，地址由 `VITE_MAP_BASE_URL` 配置。前端按车次查询途经站时直接调用 SpiderServer，地址由 `VITE_SPIDER_BASE_URL` 配置。Travel 后端不直接依赖这些服务。
 
 ## 服务边界与调用
 
@@ -17,9 +17,11 @@
 - SpiderServer 由前端直接调用，用于在线查询 12306 车次信息；Travel 后端不依赖该服务。
 - 足迹关联图片保存对象 URL；Java 服务使用 SeaweedFS S3 API 上传和删除媒体，不保存本机文件路径或媒体 ID。
 
-服务启动时通过 Spring SQL 初始化执行 `src/main/resources/db/schema.sql`，创建当前版本所需的表结构。数据库已使用 `location_type` 保存足迹地点类型，不再包含旧字段迁移或兼容逻辑；后续数据库结构变更应通过明确的版本化迁移管理。
+服务启动时通过 Spring SQL 初始化执行 `src/main/resources/db/schema.sql`，创建当前版本所需的表结构，并幂等添加 `footprint.region_path` JSONB 缓存字段。该字段由前端选点时从 MapServer 获取完整行政区路径，再随足迹记录写入；地区筛选通过该路径名称完成。`region_id` 保留为最细行政区节点 ID 缓存。
 
-足迹行政区缓存首次启用后，可在 PostgreSQL、mapserver 均运行时执行 `python scripts/backfill_region_cache.py`，分批为已有坐标足迹缓存最细行政区 ID。脚本通过 `TRAVEL_DB_URL`、`TRAVEL_DB_USERNAME`、`TRAVEL_DB_PASSWORD` 和 `MAP_BASE_URL` 读取连接配置；缺省值与 `application.yml` 一致，可中断后重复执行。未匹配的记录保持 `region_id` 为空，再次执行时会重试。
+地点分类配置保存在 `src/main/resources/icons/categories.json`，分类选项和图标键由 `GET /travel/icons` 统一提供。足迹分类 SVG 单独保存在同目录；Travel 服务启动时根据分类配置检查图标并重新生成内存 Sprite 缓存，通过 `/travel/icons/sprite.json` 与 `/travel/icons/sprite.png` 提供索引和图集。图标和分类资源公开只读，图标修改后重启 Travel 服务即可刷新。
+
+已有足迹的路径不会自动刷新。需安装 `psycopg2` 后，在 PostgreSQL 和 MapServer 运行时，从 `mapserver` 目录手动执行 `python scripts/backfill_region_path.py` 补齐空路径；行政区数据更新后执行 `python scripts/backfill_region_path.py --all` 按坐标重新反查并刷新全部缓存。数据库连接可通过 `TRAVEL_DB_URL`、`TRAVEL_DB_USERNAME`、`TRAVEL_DB_PASSWORD` 配置，MapServer 地址可通过 `MAP_BASE_URL` 配置。脚本详情见 [MapServer 运维说明](../../mapserver/README.md#行政区缓存维护)。
 
 ## 数据交换
 

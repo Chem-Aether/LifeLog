@@ -17,6 +17,7 @@ app.add_middleware(
     allow_origins=CORS_ORIGINS,
     allow_methods=CORS_METHODS,
     allow_headers=CORS_HEADERS,
+    max_age=3600,
 )
 app.include_router(regions.router)
 app.include_router(catalog.router)

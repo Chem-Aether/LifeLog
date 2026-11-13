@@ -1,0 +1,308 @@
+[
+  {
+    "group": "旅游景点",
+    "label": "自然景观",
+    "value": "scenic_nature",
+    "icon": "mountain"
+  },
+  {
+    "group": "旅游景点",
+    "label": "公园与园林",
+    "value": "scenic_park",
+    "icon": "park"
+  },
+  {
+    "group": "旅游景点",
+    "label": "历史遗址与古建筑",
+    "value": "scenic_heritage",
+    "icon": "heritage"
+  },
+  {
+    "group": "旅游景点",
+    "label": "古镇与历史街区",
+    "value": "scenic_old_town",
+    "icon": "old_town"
+  },
+  {
+    "group": "旅游景点",
+    "label": "博物馆与展馆",
+    "value": "scenic_museum",
+    "icon": "museum"
+  },
+  {
+    "group": "旅游景点",
+    "label": "宗教与礼制建筑",
+    "value": "scenic_religion",
+    "icon": "temple"
+  },
+  {
+    "group": "旅游景点",
+    "label": "地标与特色建筑",
+    "value": "scenic_landmark",
+    "icon": "landmark"
+  },
+  {
+    "group": "旅游景点",
+    "label": "观景与拍照点",
+    "value": "scenic_viewpoint",
+    "icon": "viewpoint"
+  },
+  {
+    "group": "旅游景点",
+    "label": "主题乐园与动物园",
+    "value": "scenic_theme_park",
+    "icon": "theme_park"
+  },
+  {
+    "group": "旅游景点",
+    "label": "红色与纪念地",
+    "value": "scenic_memorial",
+    "icon": "memorial"
+  },
+  {
+    "group": "旅游景点",
+    "label": "户外与徒步线路",
+    "value": "scenic_outdoor",
+    "icon": "hiking"
+  },
+  {
+    "group": "旅游景点",
+    "label": "特色体验",
+    "value": "scenic_experience",
+    "icon": "experience"
+  },
+  {
+    "group": "餐饮美食",
+    "label": "中式正餐",
+    "value": "food_chinese",
+    "icon": "restaurant_chinese"
+  },
+  {
+    "group": "餐饮美食",
+    "label": "异国料理",
+    "value": "food_international",
+    "icon": "restaurant_international"
+  },
+  {
+    "group": "餐饮美食",
+    "label": "快餐与小吃",
+    "value": "food_quick_bite",
+    "icon": "fast_food"
+  },
+  {
+    "group": "餐饮美食",
+    "label": "咖啡馆",
+    "value": "food_cafe",
+    "icon": "cafe"
+  },
+  {
+    "group": "餐饮美食",
+    "label": "茶饮与甜品",
+    "value": "food_drink_dessert",
+    "icon": "tea_drink"
+  },
+  {
+    "group": "餐饮美食",
+    "label": "其他餐饮",
+    "value": "food_other",
+    "icon": "restaurant"
+  },
+  {
+    "group": "住宿",
+    "label": "酒店",
+    "value": "stay_hotel",
+    "icon": "hotel"
+  },
+  {
+    "group": "住宿",
+    "label": "民宿与客栈",
+    "value": "stay_guesthouse",
+    "icon": "guesthouse"
+  },
+  {
+    "group": "住宿",
+    "label": "旅舍与度假住宿",
+    "value": "stay_hostel_resort",
+    "icon": "hostel"
+  },
+  {
+    "group": "交通出行",
+    "label": "铁路车站",
+    "value": "transit_rail",
+    "icon": "train"
+  },
+  {
+    "group": "交通出行",
+    "label": "地铁与城市轨道",
+    "value": "transit_urban_rail",
+    "icon": "metro"
+  },
+  {
+    "group": "交通出行",
+    "label": "机场",
+    "value": "transit_airport",
+    "icon": "plane"
+  },
+  {
+    "group": "交通出行",
+    "label": "公交与公路客运",
+    "value": "transit_bus",
+    "icon": "bus"
+  },
+  {
+    "group": "交通出行",
+    "label": "港口与轮渡",
+    "value": "transit_port",
+    "icon": "ship"
+  },
+  {
+    "group": "交通出行",
+    "label": "停车与充电",
+    "value": "transit_parking",
+    "icon": "parking"
+  },
+  {
+    "group": "交通出行",
+    "label": "公路服务设施",
+    "value": "transit_road_service",
+    "icon": "road_service"
+  },
+  {
+    "group": "购物消费",
+    "label": "商场与百货",
+    "value": "shopping_mall",
+    "icon": "mall"
+  },
+  {
+    "group": "购物消费",
+    "label": "超市与便利店",
+    "value": "shopping_grocery",
+    "icon": "store"
+  },
+  {
+    "group": "购物消费",
+    "label": "商业街与市场",
+    "value": "shopping_street_market",
+    "icon": "market"
+  },
+  {
+    "group": "购物消费",
+    "label": "专卖与特色零售",
+    "value": "shopping_specialty",
+    "icon": "shopping_bag"
+  },
+  {
+    "group": "文化休闲",
+    "label": "影院与剧场",
+    "value": "culture_cinema",
+    "icon": "cinema"
+  },
+  {
+    "group": "文化休闲",
+    "label": "演出与活动场馆",
+    "value": "culture_venue",
+    "icon": "performance"
+  },
+  {
+    "group": "文化休闲",
+    "label": "夜间娱乐",
+    "value": "leisure_nightlife",
+    "icon": "nightlife"
+  },
+  {
+    "group": "文化休闲",
+    "label": "运动与健身",
+    "value": "leisure_sports",
+    "icon": "sports"
+  },
+  {
+    "group": "文化休闲",
+    "label": "日常休闲娱乐",
+    "value": "leisure_daily",
+    "icon": "leisure"
+  },
+  {
+    "group": "教育文化",
+    "label": "学校与培训",
+    "value": "education_school",
+    "icon": "school"
+  },
+  {
+    "group": "教育文化",
+    "label": "图书馆与文化馆",
+    "value": "education_library",
+    "icon": "library"
+  },
+  {
+    "group": "教育文化",
+    "label": "科研与科普机构",
+    "value": "education_research",
+    "icon": "research"
+  },
+  {
+    "group": "医疗健康",
+    "label": "医疗机构",
+    "value": "healthcare_medical",
+    "icon": "medical"
+  },
+  {
+    "group": "医疗健康",
+    "label": "药店",
+    "value": "healthcare_pharmacy",
+    "icon": "pharmacy"
+  },
+  {
+    "group": "公共服务",
+    "label": "政府与办事服务",
+    "value": "public_government",
+    "icon": "government"
+  },
+  {
+    "group": "公共服务",
+    "label": "金融服务",
+    "value": "public_finance",
+    "icon": "bank"
+  },
+  {
+    "group": "公共服务",
+    "label": "公共设施",
+    "value": "public_facility",
+    "icon": "facility"
+  },
+  {
+    "group": "生活地点",
+    "label": "居住与社区",
+    "value": "life_residential",
+    "icon": "home"
+  },
+  {
+    "group": "生活地点",
+    "label": "生活服务",
+    "value": "life_daily_service",
+    "icon": "service"
+  },
+  {
+    "group": "工作商务",
+    "label": "办公与商务园区",
+    "value": "work_office",
+    "icon": "office"
+  },
+  {
+    "group": "工作商务",
+    "label": "工厂与生产基地",
+    "value": "work_factory",
+    "icon": "factory"
+  },
+  {
+    "group": "工作商务",
+    "label": "农林牧渔基地",
+    "value": "work_agriculture",
+    "icon": "agriculture"
+  },
+  {
+    "group": "其他",
+    "label": "其他地点",
+    "value": "other_place",
+    "icon": "pin"
+  }
+]

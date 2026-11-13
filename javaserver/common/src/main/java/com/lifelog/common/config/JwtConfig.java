@@ -10,5 +10,11 @@ import org.springframework.stereotype.Component;
 @Data
 public class JwtConfig {
     private String secret;
-    private long expire;
+    private Auth auth = new Auth();
+
+    @Data
+    public static class Auth {
+        private String sessionUrl;
+        private String internalSecret;
+    }
 }

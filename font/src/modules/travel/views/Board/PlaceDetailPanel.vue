@@ -30,7 +30,7 @@
         </el-tag>
       </div>
       <el-descriptions :column="1" border class="place-fields">
-        <el-descriptions-item label="地点类型"><span class="category-detail"><img :src="categoryIcon.iconUrl" alt="">{{ categoryLabel }}</span></el-descriptions-item>
+        <el-descriptions-item label="地点类型"><span class="category-detail"><FootprintCategoryIcon :icon="categoryIcon.icon" :alt="categoryLabel" />{{ categoryLabel }}</span></el-descriptions-item>
         <el-descriptions-item label="到访日期">{{ place.visitDate || '未记录' }}</el-descriptions-item>
         <el-descriptions-item label="地图坐标">{{ coordinateText }}</el-descriptions-item>
       </el-descriptions>
@@ -48,6 +48,7 @@ import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { mediaThumbnailUrl, mediaUrl } from '@/modules/travel/apis/media.js'
 import { getFootprintRegion } from '@/modules/travel/utils/footprintRegion.js'
 import { getFootprintCategoryIcon, getFootprintCategoryLabel } from '@/modules/travel/stores/footprintCategories.js'
+import FootprintCategoryIcon from '@/modules/travel/components/FootprintCategoryIcon.vue'
 
 const props = defineProps({ place: { type: Object, default: null } })
 defineEmits(['close'])
@@ -105,7 +106,7 @@ header :deep(.el-button) { color: #aac4ca; font-size: 24px; }
 .place-fields :deep(.el-descriptions__content.el-descriptions__cell.is-bordered-content) { background: rgba(8, 26, 38, .48); color: #d9e8eb; overflow-wrap: anywhere; }
 .place-fields :deep(.el-descriptions__cell) { border-color: rgba(113, 184, 195, .16) !important; }
 .category-detail { display: inline-flex; align-items: center; gap: 7px; }
-.category-detail img { width: 22px; height: 22px; object-fit: contain; }
+.category-detail :deep(.footprint-category-icon) { width: 22px; height: 22px; }
 .travel-note { margin-top: 14px; padding: 15px 16px; border: 1px solid rgba(113, 184, 195, .16); border-radius: 5px; background: rgba(8, 26, 38, .48); }
 .travel-note h4 { margin: 0 0 9px; color: #7f9ea6; font-size: 12px; font-weight: 500; }
 .travel-note p { margin: 0; color: #d9e8eb; font-size: 13px; line-height: 1.75; overflow-wrap: anywhere; white-space: pre-wrap; }

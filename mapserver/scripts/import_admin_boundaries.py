@@ -34,14 +34,6 @@ def normalized_code(properties, level):
     return six_digits
 
 
-def parent_code(code, level):
-    if level == 1:
-        return "CN"
-    if level == 2:
-        return code[:2]
-    return code[:2] if code[:2] in DIRECT_MUNICIPALITIES else code[:4]
-
-
 def node_id(level, region_code):
     return f"{COUNTRY_CODE}:{level}:{region_code}"
 
@@ -185,7 +177,7 @@ def import_geojson_files(province, city, district, output, version):
     old_types = _existing_types(output)
     old_types.update(_existing_types(ADMIN_BOUNDARIES_PATH))
     records, province_geometries = [], []
-    for level, path in ((1, province), (2, city), (3, district)):
+    for source_level, path in ((1, province), (2, city), (3, district)):
         with path.open(encoding="utf-8") as source:
             document = json.load(source)
         if document.get("type") != "FeatureCollection":
@@ -196,35 +188,50 @@ def import_geojson_files(province, city, district, output, version):
             properties = feature.get("properties") or {}
             if not geometry_json or geometry_json.get("type") not in {"Polygon", "MultiPolygon"} or not properties.get("name"):
                 continue
-            code = normalized_code(properties, level)
+            code = normalized_code(properties, source_level)
+            if source_level == 2 and code in DIRECT_MUNICIPALITIES:
+                continue
             if code in seen:
                 continue
             seen.add(code)
             geometry = shape(geometry_json)
-            if level == 1:
+            if source_level == 1:
                 province_geometries.append(geometry)
-            parent = parent_code(code, level)
+            if source_level == 1:
+                tree_level, parent_level, parent = 1, 0, "CN"
+            elif source_level == 2:
+                tree_level, parent_level, parent = 2, 1, code[:2]
+            elif code[:2] in DIRECT_MUNICIPALITIES:
+                tree_level, parent_level, parent = 2, 1, code[:2]
+            else:
+                tree_level, parent_level, parent = 3, 2, code[:4]
+            region_type = (
+                "直辖市" if source_level == 1 and code in DIRECT_MUNICIPALITIES
+                else old_types.get((code, source_level)) or properties.get("type") or LEVEL_TYPES[source_level]
+            )
             records.append({
-                "node_id": node_id(level, code),
-                "parent_id": "CN:0:CN" if level == 1 else node_id(level - 1, parent),
-                "country_code": COUNTRY_CODE, "region_code": code, "name": properties["name"], "level": level,
-                "type": old_types.get((code, level)) or properties.get("type") or LEVEL_TYPES[level],
+                "node_id": node_id(source_level, code),
+                "parent_id": None if source_level == 1 else node_id(parent_level, parent),
+                "parent_level": parent_level, "parent_region_code": parent,
+                "country_code": COUNTRY_CODE, "region_code": code, "name": properties["name"], "level": tree_level,
+                "type": region_type,
                 "geometry": geometry, "data_version": version, "source_file": path.name,
             })
     if not province_geometries:
         raise ValueError("省级边界为空，无法构建国家节点")
     available = {(record["level"], record["region_code"]): record["node_id"] for record in records}
     for record in records:
-        if record["level"] == 1:
+        if record["parent_level"] == 0:
             record["parent_id"] = "CN:0:CN"
             continue
-        parent = parent_code(record["region_code"], record["level"])
-        parent_level = record["level"] - 1
+        parent_level = record["parent_level"]
+        parent = record["parent_region_code"]
         while parent_level > 0 and (parent_level, parent) not in available:
             parent_level -= 1
-            if parent_level == 1:
-                parent = parent[:2]
+            parent = record["region_code"][:2] if parent_level == 1 else record["region_code"][:4]
         record["parent_id"] = available.get((parent_level, parent), "CN:0:CN")
+        del record["parent_level"]
+        del record["parent_region_code"]
     records.append({
         "node_id": "CN:0:CN", "parent_id": None, "country_code": COUNTRY_CODE,
         "region_code": None, "name": "中国", "level": 0, "type": "country",

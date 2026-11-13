@@ -1,9 +1,8 @@
 import { travelRequest as request } from '@/utils/request.js'
 
+export const getFootprintCategories = () => request({ url: '/travel/icons', method: 'get' })
 
 export const getFootprints = (params = {}) => request({ url: '/travel/footprints', method: 'get', params })
-export const searchFootprints = data => request({ url: '/travel/footprints/search', method: 'post', data })
-export const getFootprintRegionIds = params => request({ url: '/travel/footprints/region-ids', method: 'get', params })
 export const getFootprintById = id => request({ url: `/travel/footprints/${id}`, method: 'get' })
 
 export const getTrajectories = params => request({ url: '/travel/trajectories', method: 'get', params })

@@ -84,7 +84,7 @@ public class TravelExportController {
     }
 
     private byte[] footprintCsvTemplate() {
-        String header = "记录ID,地点名称,记录性质,到访日期,经度,纬度,行政区ID,地点类型,旅行心得,媒体URL列表JSON\r\n";
+        String header = "记录ID,地点名称,记录性质,到访日期,经度,纬度,行政区ID,行政区路径JSON,地点类型,旅行心得,媒体URL列表JSON\r\n";
         byte[] content = header.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         byte[] withBom = new byte[content.length + 3];
         withBom[0] = (byte) 0xef;

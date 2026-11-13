@@ -16,25 +16,11 @@ public class FootSpotController {
     @Autowired
     private FootSpotService footSpotService;
 
-    /** 不分页查询足迹记录。 */
+    /** 查询足迹记录；提供分页参数时分页返回，否则返回全部匹配记录。 */
     @GetMapping("/footprints")
-    @Operation(summary = "查询全部足迹记录")
+    @Operation(summary = "查询足迹记录")
     public Result footprints(@ModelAttribute FootSpotQueryDTO query) {
-        return Result.success(footSpotService.findAll(query));
-    }
-
-    /** 分页查询足迹；regionIds 由前端地图服务解析后提交。 */
-    @PostMapping("/footprints/search")
-    @Operation(summary = "分页查询足迹")
-    public Result search(@RequestBody FootSpotQueryDTO query) {
-        return Result.success(footSpotService.findPage(query));
-    }
-
-    /** 获取筛选条件下出现过的行政区编码。 */
-    @GetMapping("/footprints/region-ids")
-    @Operation(summary = "查询足迹涉及的行政区编码")
-    public Result regionIds(@ModelAttribute FootSpotQueryDTO query) {
-        return Result.success(footSpotService.findRegionIds(query));
+        return Result.success(footSpotService.query(query));
     }
 
     /** 查询单条足迹详情。 */

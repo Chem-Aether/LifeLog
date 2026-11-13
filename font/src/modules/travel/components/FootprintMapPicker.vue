@@ -123,6 +123,7 @@ function formatLocation(location) {
       return result
     }, [])
   return {
+    regionPath: path,
     adcode: matched?.regionCode || '',
     regionId: matched?.id || '',
     districtName: matched?.name || '',
@@ -143,7 +144,7 @@ async function handleMapClick(event) {
   try {
     emit('pick', { longitude, latitude, ...await locationAt(longitude, latitude) })
   } catch {
-    emit('pick', { longitude, latitude, regionId: null, adcode: '', districtName: '', fullName: '' })
+    emit('pick', { longitude, latitude, regionId: null, regionPath: [], adcode: '', districtName: '', fullName: '' })
   }
 }
 
@@ -163,7 +164,7 @@ async function locateCoordinates() {
   try {
     emit('pick', { ...point, ...await locationAt(point.longitude, point.latitude) })
   } catch {
-    emit('pick', { ...point, regionId: null, adcode: '', districtName: '', fullName: '' })
+    emit('pick', { ...point, regionId: null, regionPath: [], adcode: '', districtName: '', fullName: '' })
   }
 }
 

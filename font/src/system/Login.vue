@@ -59,7 +59,7 @@
         </el-button>
       </el-form>
 
-      <div class="form-footer">
+      <div v-if="!initialized" class="form-footer">
         <span>首次使用 LifeLog？</span>
         <el-link :underline="false" @click="router.push('/register')">设置账号</el-link>
       </div>
@@ -73,7 +73,7 @@ import { ElMessage } from 'element-plus'
 import { Key, Lock, User } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import AuthShell from './AuthShell.vue'
-import { captcha, login } from '@/apis/auth.js'
+import { captcha, isAuthInitialized, login } from '@/apis/auth.js'
 
 const router = useRouter()
 const formRef = ref()
@@ -82,6 +82,7 @@ const captchaKey = ref('')
 const captchaImage = ref('')
 const captchaLoading = ref(false)
 const submitting = ref(false)
+const initialized = ref(true)
 let captchaObjectUrl = ''
 
 const rules = {
@@ -141,7 +142,9 @@ async function handleLogin() {
   }
 }
 
-onMounted(loadCaptcha)
+onMounted(async () => {
+  await Promise.all([loadCaptcha(), isAuthInitialized().then(result => { initialized.value = Boolean(result.data) }).catch(() => {})])
+})
 onBeforeUnmount(() => {
   if (captchaObjectUrl) URL.revokeObjectURL(captchaObjectUrl)
 })

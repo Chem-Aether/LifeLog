@@ -13,7 +13,6 @@ const routes = [
     { path: '/', redirect: '/login' },
     { path: '/login', component: () => import('@/system/Login.vue') },
     { path: '/register', component: () => import('@/system/Register.vue') },
-    { path: '/exit', beforeEnter: () => { localStorage.removeItem('token'); localStorage.removeItem('username'); return '/login' } },
     { path: '/account', name: 'AccountCenter', component: () => import('@/system/AccountCenter.vue') },
 
     // 首页布局
@@ -28,7 +27,7 @@ const router = createRouter({
 })
 
 router.beforeEach(to => {
-    const publicPaths = ['/login', '/register', '/exit']
+    const publicPaths = ['/login', '/register']
     if (!publicPaths.includes(to.path) && !localStorage.getItem('token')) return '/login'
 })
 

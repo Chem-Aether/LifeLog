@@ -22,11 +22,11 @@ export const SPIDER_BASE_URL = normalizeBaseUrl(
   'VITE_SPIDER_BASE_URL',
 )
 
-const attachInterceptors = (service) => {
+const attachInterceptors = (service, includeToken = true) => {
   service.interceptors.request.use(
     (config) => {
       const token = localStorage.getItem('token')
-      if (token) config.headers.token = token
+      if (includeToken && token) config.headers.token = token
       return config
     },
     error => Promise.reject(error),
@@ -46,6 +46,7 @@ const attachInterceptors = (service) => {
           if (!String(response.config?.url || '').includes('/user/login')) {
             ElMessage.error('登录已过期，请重新登录')
             localStorage.removeItem('token')
+            localStorage.removeItem('username')
             router.push('/login')
           }
           break
@@ -69,16 +70,16 @@ const attachInterceptors = (service) => {
   return service
 }
 
-export const createRequest = baseURL => attachInterceptors(axios.create({
+export const createRequest = (baseURL, includeToken = true) => attachInterceptors(axios.create({
   baseURL,
   timeout: 10000,
-}))
+}), includeToken)
 
 export const authRequest = createRequest(AUTH_BASE_URL)
 export const billRequest = createRequest(BILL_BASE_URL)
 export const travelRequest = createRequest(TRAVEL_BASE_URL)
 export const diaryRequest = createRequest(DIARY_BASE_URL)
-export const mapRequest = createRequest(MAP_BASE_URL)
-export const spiderRequest = createRequest(SPIDER_BASE_URL)
+export const mapRequest = createRequest(MAP_BASE_URL, false)
+export const spiderRequest = createRequest(SPIDER_BASE_URL, false)
 
 export default authRequest

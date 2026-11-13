@@ -24,8 +24,8 @@
 
     <div v-if="!loading && !cities.length" class="empty-state">
       <el-icon><Picture /></el-icon>
-      <strong>还没有匹配的旅行足迹</strong>
-      <span>调整筛选条件，或先在旅行足迹中添加地点与照片。</span>
+      <strong>没有带照片的城市</strong>
+      <span>调整筛选条件，或先为旅行足迹添加照片。</span>
     </div>
 
     <div v-else-if="activeCity" class="album-layout">
@@ -146,6 +146,7 @@ const cities = computed(() => {
       city.photos.forEach((photo, index) => { photo.index = index })
       return city
     })
+    .filter(city => city.photos.length > 0)
     .sort((a, b) => b.latestDate.localeCompare(a.latestDate) || a.name.localeCompare(b.name, 'zh-CN'))
 })
 
@@ -177,7 +178,7 @@ onMounted(async () => {
   loading.value = true
   try {
     const response = await getFootprints()
-    records.value = await enrichFootprintRegions(response.data || [])
+    records.value = await enrichFootprintRegions(response.data?.records || [])
   } catch (error) {
     ElMessage.error(error?.response?.data?.message || '旅行足迹加载失败')
   } finally {

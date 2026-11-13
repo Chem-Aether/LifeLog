@@ -2,8 +2,10 @@ package com.lifelog.auth.user;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
+import java.util.List;
 
 /** 定义用户表的 MyBatis 数据访问操作。 */
 public interface UserMapper extends BaseMapper<User> {
@@ -41,4 +43,19 @@ public interface UserMapper extends BaseMapper<User> {
      */
     @Update("UPDATE app_user SET password = #{password}, update_time = now() WHERE user_id = #{userId}")
     int updatePassword(@Param("userId") Long userId, @Param("password") String password);
+
+    @Select("SELECT * FROM app_user ORDER BY create_time, user_id")
+    List<User> selectMembers();
+
+    @Update("UPDATE app_user SET enabled = #{enabled}, update_time = now() WHERE user_id = #{userId}")
+    int updateEnabled(@Param("userId") Long userId, @Param("enabled") boolean enabled);
+
+    @Select("SELECT count(*) FROM app_user WHERE role = 'ADMIN' AND enabled = TRUE")
+    int countEnabledAdmins();
+
+    @Update("UPDATE app_user SET role = #{role}, update_time = now() WHERE user_id = #{userId}")
+    int updateRole(@Param("userId") Long userId, @Param("role") String role);
+
+    @Delete("DELETE FROM auth_session WHERE user_id = #{userId}")
+    int deleteSessionsByUserId(@Param("userId") Long userId);
 }

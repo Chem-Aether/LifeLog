@@ -13,6 +13,8 @@ jwt:
   secret: ${JWT_SECRET:lifelog-local-dev-secret-change-before-deploy}
   auth:
     enabled: true
+    session-url: ${AUTH_SESSION_URL:http://127.0.0.1:8081/internal/session/validate}
+    internal-secret: ${AUTH_INTERNAL_SECRET:lifelog-local-internal-dev}
 spring:
   application:
     name: travel

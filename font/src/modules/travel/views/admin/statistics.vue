@@ -21,8 +21,8 @@
       </div>
       <div class="chart-grid">
         <article class="panel city-panel">
-          <header class="panel-heading"><div><h3>常去城市</h3><p>按足迹记录次数排序</p></div></header>
-          <div ref="cityEl" class="chart rank-chart" aria-label="到访城市排行榜" />
+          <header class="panel-heading"><div><h3>城市探索地点</h3><p>各城市已探索的不重复地点数</p></div></header>
+          <div ref="cityEl" class="chart rank-chart" aria-label="各城市已探索地点数" />
         </article>
       </div>
     </section>
@@ -138,7 +138,7 @@ import { getAllFlights } from '@/modules/travel/apis/flightTickets.js'
 import { getAllTrains } from '@/modules/travel/apis/trainTickets.js'
 import { toFlightTrip, toTrainTrip } from '@/modules/travel/utils/tripView.js'
 import { getFootprintRegion } from '@/modules/travel/utils/footprintRegion.js'
-import { footprintCategoryOptions, getFootprintCategory } from '@/modules/travel/stores/footprintCategories.js'
+import { getFootprintCategory, loadFootprintCategories } from '@/modules/travel/stores/footprintCategories.js'
 import { summarizeFlights, summarizeTrains } from '@/modules/travel/utils/travelMetrics.js'
 import { getCssThemeColor, getCssThemePalette } from '@/utils/cssTheme.js'
 
@@ -394,9 +394,20 @@ function currentRows() {
   })).filter(item => item.date)
   const places = activeFootprints.value.map(item => ({
     city: getFootprintRegion(item).cityName.trim(),
+    placeKey: uniquePlaceKey(item),
     locationType: item.locationType
   }))
   return { events, places }
+}
+
+function uniquePlaceKey(item) {
+  const longitude = Number(item.longitude)
+  const latitude = Number(item.latitude)
+  if (Number.isFinite(longitude) && Number.isFinite(latitude)) {
+    return `coord:${longitude.toFixed(4)},${latitude.toFixed(4)}`
+  }
+  const name = String(item.placeName || '').trim().toLocaleLowerCase().replace(/\s+/g, '')
+  return name ? `name:${name}` : `id:${item.footprintId}`
 }
 
 const stationCloud = computed(() => makeWordCloud(activeTickets.value
@@ -538,13 +549,14 @@ function renderTravelPreferences(events) {
 function paintCharts() {
   if (!cityEl.value) return
   const { events, places } = currentRows()
-  const cityCounts = new Map()
+  const cityPlaces = new Map()
   const locationTypeCounts = new Map()
   const aircraftCounts = new Map()
   const trainModelCounts = new Map()
   for (const item of places) {
     const city = item.city || '未标注城市'
-    cityCounts.set(city, (cityCounts.get(city) || 0) + 1)
+    if (!cityPlaces.has(city)) cityPlaces.set(city, new Set())
+    cityPlaces.get(city).add(item.placeKey)
     const category = getFootprintCategory(item.locationType) || getFootprintCategory('other_place')
     locationTypeCounts.set(category.value, (locationTypeCounts.get(category.value) || 0) + 1)
   }
@@ -560,7 +572,7 @@ function paintCharts() {
       trainModelCounts.set(model, (trainModelCounts.get(model) || 0) + 1)
     }
   }
-  renderRank(cityEl.value, groupTop(cityCounts), travelPalette)
+  renderRank(cityEl.value, groupTop(new Map([...cityPlaces].map(([city, locations]) => [city, locations.size]))), travelPalette, '个地点')
   renderLocationTypeStats(locationTypeEl.value, locationTypeCounts)
   renderTravelPreferences(events)
   const trainTypeCounts = new Map((trainSummary.value?.distribution || []).map(item => [item.name || '其他', Number(item.value) || 0]))
@@ -573,13 +585,12 @@ function paintCharts() {
 
 function renderLocationTypeStats(element, counts) {
   const ranked = groupTop(counts, Number.MAX_SAFE_INTEGER)
-  const visible = ranked.slice(0, 8).map(item => {
+  const visible = ranked.slice(0, 8).map((item, index) => {
     const category = getFootprintCategory(item.name)
-    const categoryIndex = footprintCategoryOptions.findIndex(option => option.value === item.name)
     return {
       ...item,
       name: category?.label || '其他地点',
-      color: travelPalette[categoryIndex < 0 ? 0 : categoryIndex % travelPalette.length]
+      color: travelPalette[index % travelPalette.length]
     }
   })
   const remaining = ranked.slice(8).reduce((total, item) => total + item.value, 0)
@@ -605,7 +616,7 @@ async function loadData() {
   tickets.value = [...flights.map(toFlightTrip), ...trains.map(toTrainTrip)]
   if (flightResult.status === 'rejected' || trainResult.status === 'rejected') ElMessage.error('旅行记录加载失败')
   if (footprintResult.status === 'fulfilled') {
-    footprints.value = await enrichFootprintRegions(footprintResult.value.data || [])
+    footprints.value = await enrichFootprintRegions(footprintResult.value.data?.records || [])
   }
   else ElMessage.error('足迹统计加载失败')
   await nextTick()
@@ -621,6 +632,11 @@ watch(selectedYear, async () => {
 })
 
 onMounted(async () => {
+  try {
+    await loadFootprintCategories()
+  } catch {
+    ElMessage.error('地点分类配置加载失败')
+  }
   await loadData()
   window.addEventListener('resize', resizeCharts)
 })

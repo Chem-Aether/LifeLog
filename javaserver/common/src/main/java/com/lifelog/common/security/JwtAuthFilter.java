@@ -14,13 +14,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Set;
 
-/** 在请求到达控制器前校验 JWT；接口文档和预检请求不要求令牌。 */
+/** 在请求到达控制器前校验 JWT；公开图标配置、接口文档和预检请求不要求令牌。 */
 @Component
 @ConditionalOnProperty(name = "jwt.auth.enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
+    private static final Set<String> KNOWN_ROLES = Set.of("ADMIN", "MEMBER", "VISITOR");
     private final JwtConfig jwtConfig;
+    private final SessionAuthClient sessionAuthClient;
 
     /**
      * 判断请求是否属于无需 JWT 校验的 API 文档路径。
@@ -30,7 +33,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
-        return path.equals("/swagger-ui.html")
+        return path.equals("/travel/icons")
+                || path.startsWith("/travel/icons/")
+                || path.equals("/diary/weather")
+                || path.startsWith("/diary/weather/")
+                || path.equals("/swagger-ui.html")
                 || path.startsWith("/swagger-ui/")
                 || path.startsWith("/v3/api-docs");
     }
@@ -57,10 +64,38 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
         try {
             JWT.require(Algorithm.HMAC256(jwtConfig.getSecret())).build().verify(token);
+            String role = sessionAuthClient.getRole(token);
+            if (role == null) {
+                unauthorized(response);
+                return;
+            }
+            if (!KNOWN_ROLES.contains(role)) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"msg\":\"账号角色无效，请联系管理员\"}");
+                return;
+            }
+            if ("VISITOR".equals(role) && !isReadOnlyRequest(request)) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"msg\":\"游客账号只有只读权限\"}");
+                return;
+            }
             chain.doFilter(request, response);
         } catch (JWTVerificationException exception) {
             unauthorized(response);
+        } catch (IOException | IllegalArgumentException exception) {
+            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"msg\":\"认证服务暂时不可用，请稍后重试\"}");
         }
+    }
+
+    private boolean isReadOnlyRequest(HttpServletRequest request) {
+        String method = request.getMethod();
+        if ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)
+                || "OPTIONS".equalsIgnoreCase(method)) return true;
+        return false;
     }
 
     /**

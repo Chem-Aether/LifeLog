@@ -20,6 +20,7 @@ export const updateDiaryEntry = (id, data) => request({ url: `/diary/entries/${i
 export const deleteDiaryEntry = id => request({ url: `/diary/entries/${id}`, method: 'delete' })
 export const getDiaryYears = () => request({ url: '/diary/years', method: 'get' })
 export const getDiarySummary = year => request({ url: '/diary/summary', method: 'get', params: { year } })
+export const getDiaryWeatherOptions = () => request({ url: '/diary/weather', method: 'get' })
 
 export const uploadDiaryMedia = file => {
   const data = new FormData()

@@ -1,7 +1,7 @@
 <template>
   <div v-if="isEditing" v-loading="saving || uploadingCover" class="travel-edit-page">
     <header class="edit-header"><div><el-button text @click="requestClose">返回足迹管理</el-button><h1>{{ form.footprintId ? '编辑足迹' : '新增足迹' }}</h1></div><div class="edit-actions"><el-button :disabled="saving || uploadingCover" @click="requestClose">取消</el-button><el-button type="primary" :loading="saving" :disabled="uploadingCover" @click="save">保存并点亮</el-button></div></header>
-    <section class="edit-panel"><el-form label-width="90px"><el-form-item label="地图选点"><FootprintMapPicker :longitude="form.longitude" :latitude="form.latitude" @pick="handleMapPick" @clear="clearMapPoint" /></el-form-item><el-form-item label="当前地区"><div class="region-result"><span>{{ selectedRegionName || '选点后自动识别' }}</span></div></el-form-item><div class="field-grid"><el-form-item label="记录性质" required><el-radio-group v-model="form.visitType"><el-radio-button value="travel">旅行地点</el-radio-button><el-radio-button value="transit">途经城市</el-radio-button></el-radio-group></el-form-item><el-form-item label="地点名称" required><el-input v-model="form.placeName" placeholder="选择 POI 后自动填写，也可手动输入" maxlength="100" /></el-form-item><el-form-item label="地点类型"><el-select v-model="form.locationType" clearable filterable placeholder="选择地点分类" style="width:100%"><el-option-group v-for="group in footprintCategoryGroups" :key="group.label" :label="group.label"><el-option v-for="category in group.options" :key="category.value" :label="category.label" :value="category.value"><span class="category-option"><img :src="category.iconUrl" alt=""><span>{{ category.label }}</span></span></el-option></el-option-group></el-select></el-form-item><el-form-item label="到访日期"><el-date-picker v-model="form.visitDate" type="date" format="YYYY/M/D" value-format="YYYY-MM-DD" editable placeholder="选择日期" style="width:100%" /></el-form-item></div><el-form-item label="旅行心得"><el-input v-model="form.note" type="textarea" :rows="4" placeholder="记录这次旅行的见闻、感受或特别回忆" maxlength="1000" show-word-limit /></el-form-item><el-form-item label="旅行图片"><MediaUploadEditor v-model="coverItems" :upload="uploadTravelMedia" :before-remove="beforeRemoveCover" :multiple="true" :max-count="9" :disabled="saving" @busy-change="uploadingCover = $event" /></el-form-item></el-form></section>
+    <section class="edit-panel"><el-form label-width="90px"><el-form-item label="地图选点"><FootprintMapPicker :longitude="form.longitude" :latitude="form.latitude" @pick="handleMapPick" @clear="clearMapPoint" /></el-form-item><el-form-item label="当前地区"><div class="region-result"><span>{{ selectedRegionName || '选点后自动识别' }}</span></div></el-form-item><div class="field-grid"><el-form-item label="记录性质" required><el-radio-group v-model="form.visitType"><el-radio-button value="travel">旅行地点</el-radio-button><el-radio-button value="transit">途经城市</el-radio-button></el-radio-group></el-form-item><el-form-item label="地点名称" required><el-input v-model="form.placeName" placeholder="选择 POI 后自动填写，也可手动输入" maxlength="100" /></el-form-item><el-form-item label="地点类型"><el-select v-model="form.locationType" clearable filterable placeholder="选择地点分类" style="width:100%"><el-option v-if="form.locationType && !getFootprintCategory(form.locationType)" :label="form.locationType" :value="form.locationType" /><el-option-group v-for="group in footprintCategoryGroups" :key="group.label" :label="group.label"><el-option v-for="category in group.options" :key="category.value" :label="category.label" :value="category.value"><span class="category-option"><FootprintCategoryIcon :icon="category.icon" :alt="category.label" /><span>{{ category.label }}</span></span></el-option></el-option-group></el-select></el-form-item><el-form-item label="到访日期"><el-date-picker v-model="form.visitDate" type="date" format="YYYY/M/D" value-format="YYYY-MM-DD" editable placeholder="选择日期" style="width:100%" /></el-form-item></div><el-form-item label="旅行心得"><el-input v-model="form.note" type="textarea" :rows="4" placeholder="记录这次旅行的见闻、感受或特别回忆" maxlength="1000" show-word-limit /></el-form-item><el-form-item label="旅行图片"><MediaUploadEditor v-model="coverItems" :upload="uploadTravelMedia" :before-remove="beforeRemoveCover" :multiple="true" :max-count="9" :disabled="saving" @busy-change="uploadingCover = $event" /></el-form-item></el-form></section>
   </div>
   <div v-else v-loading="loading || saving || deleting" class="footprint-page">
     <div class="page-header">
@@ -23,7 +23,7 @@
         <el-select v-model="locationTypeFilter" aria-label="地点分类筛选" clearable filterable placeholder="全部地点分类" style="width: 190px">
           <el-option-group v-for="group in footprintCategoryGroups" :key="group.label" :label="group.label">
             <el-option v-for="category in group.options" :key="category.value" :label="category.label" :value="category.value">
-              <span class="category-option"><img :src="category.iconUrl" alt=""><span>{{ category.label }}</span></span>
+              <span class="category-option"><FootprintCategoryIcon :icon="category.icon" :alt="category.label" /><span>{{ category.label }}</span></span>
             </el-option>
           </el-option-group>
         </el-select>
@@ -59,7 +59,7 @@
       <el-table-column prop="placeName" label="地点名称" min-width="180" sortable="custom" />
       <el-table-column prop="locationType" label="地点类型" min-width="170" sortable="custom">
         <template #default="scope">
-          <span class="category-cell"><img :src="getFootprintCategoryIcon(scope.row.locationType).iconUrl" alt="">{{ getFootprintCategoryLabel(scope.row.locationType) }}</span>
+          <span class="category-cell"><FootprintCategoryIcon :icon="getFootprintCategoryIcon(scope.row.locationType).icon" :alt="getFootprintCategoryLabel(scope.row.locationType)" />{{ getFootprintCategoryLabel(scope.row.locationType) }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="visitType" label="记录性质" width="110" sortable="custom">
@@ -106,14 +106,14 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { addFootprint, deleteFootprint, deleteFootprints, getFootprintById, getFootprintRegionIds, searchFootprints, updateFootprint } from '@/modules/travel/apis/travel.js'
-import { getRegionPaths } from '@/modules/travel/apis/sysResource.js'
+import { addFootprint, deleteFootprint, deleteFootprints, getFootprintById, getFootprints, updateFootprint } from '@/modules/travel/apis/travel.js'
 import { deleteTravelMedia, uploadTravelMedia } from '@/modules/travel/apis/media.js'
 import { getFootprintRegion } from '@/modules/travel/utils/footprintRegion.js'
-import { footprintCategoryGroups, getFootprintCategoryIcon, getFootprintCategoryLabel, normalizeFootprintCategory } from '@/modules/travel/stores/footprintCategories.js'
+import { footprintCategoryGroups, getFootprintCategory, getFootprintCategoryIcon, getFootprintCategoryLabel, loadFootprintCategories, normalizeFootprintCategory } from '@/modules/travel/stores/footprintCategories.js'
 import MediaUploadEditor from '@/components/MediaUploadEditor.vue'
 import FootprintMapPicker from '@/modules/travel/components/FootprintMapPicker.vue'
 import TravelDataTools from '@/modules/travel/components/TravelDataTools.vue'
+import FootprintCategoryIcon from '@/modules/travel/components/FootprintCategoryIcon.vue'
 
 const rows = ref([])
 const total = ref(0)
@@ -149,6 +149,7 @@ const form = reactive({
   longitude: null,
   latitude: null,
   regionId: null,
+  regionPath: [],
   note: '',
   mediaUrls: []
 })
@@ -167,6 +168,11 @@ watch([regionFilter, placeFilter, visitTypeFilter, locationTypeFilter], () => {
 watch(currentPage, clearSelection)
 
 onMounted(async () => {
+  try {
+    await loadFootprintCategories()
+  } catch {
+    ElMessage.error('地点分类配置加载失败')
+  }
   await loadRows()
   if (!isEditing.value) return
   const row = route.params.id ? await getEditRecord(route.params.id) : null
@@ -196,27 +202,10 @@ async function loadRows() {
       visitType: visitTypeFilter.value === 'all' ? undefined : visitTypeFilter.value,
       locationType: locationTypeFilter.value || undefined,
     }
-    let regionIds
-    let pathsById = {}
     const regionKeyword = regionFilter.value.trim().toLocaleLowerCase()
-    if (regionKeyword) {
-      const idResponse = await getFootprintRegionIds(filters)
-      if (sequence !== loadSequence) return
-      const candidateIds = idResponse.data || []
-      pathsById = await getRegionPaths(candidateIds)
-      if (sequence !== loadSequence) return
-      regionIds = candidateIds.filter(id => (pathsById[String(id)]?.path || [])
-        .some(node => String(node.name || '').toLocaleLowerCase().includes(regionKeyword)))
-      if (!regionIds.length) {
-        rows.value = []
-        total.value = 0
-        clearSelection()
-        return
-      }
-    }
-    const res = await searchFootprints({
+    const res = await getFootprints({
       ...filters,
-      regionIds,
+      regionKeyword: regionKeyword || undefined,
       page: currentPage.value,
       pageSize: pageSize.value,
       sortBy: sortState.prop || 'visitDate',
@@ -225,11 +214,7 @@ async function loadRows() {
     if (sequence !== loadSequence) return
     const result = res.data || {}
     const records = result.records || []
-    if (!Object.keys(pathsById).length) {
-      pathsById = await getRegionPaths(records.map(item => item.regionId))
-      if (sequence !== loadSequence) return
-    }
-    rows.value = records.map(item => ({ ...item, regionPaths: pathsById[String(item.regionId)]?.path || [] }))
+    rows.value = records.map(item => ({ ...item, regionPaths: Array.isArray(item.regionPath) ? item.regionPath : [] }))
     total.value = Number(result.total || 0)
     clearSelection()
   } catch (error) {
@@ -273,6 +258,7 @@ function resetForm() {
     longitude: null,
     latitude: null,
     regionId: null,
+    regionPath: [],
     note: '',
     mediaUrls: []
   })
@@ -291,7 +277,6 @@ function openEdit(row) {
 }
 
 async function openEditData(row) {
-  const pathsById = await getRegionPaths(row.regionId ? [row.regionId] : [])
   Object.assign(form, {
     footprintId: row.footprintId,
     placeName: row.placeName,
@@ -301,6 +286,7 @@ async function openEditData(row) {
     longitude: row.longitude == null ? null : Number(row.longitude),
     latitude: row.latitude == null ? null : Number(row.latitude),
     regionId: row.regionId || null,
+    regionPath: Array.isArray(row.regionPath) ? row.regionPath : [],
     note: row.note || '',
     mediaUrls: Array.isArray(row.mediaUrls) ? [...row.mediaUrls] : []
   })
@@ -314,10 +300,11 @@ async function openEditData(row) {
     longitude: form.longitude,
     latitude: form.latitude,
     regionId: form.regionId,
+    regionPath: form.regionPath,
     note: form.note.trim() || null,
     mediaUrls: form.mediaUrls
   })
-    selectedRegionName.value = getFootprintRegion({ ...row, regionPaths: pathsById[String(row.regionId)]?.path || [] }).regionName
+  selectedRegionName.value = getFootprintRegion({ ...row, regionPaths: form.regionPath }).regionName
 }
 
 async function beforeRemoveCover(url) {
@@ -332,7 +319,7 @@ async function beforeRemoveCover(url) {
 function hasUnsavedChanges() {
   return isEditing.value && editSnapshot.value !== snapshotForm()
 }
-function snapshotForm() { return JSON.stringify({ placeName: form.placeName.trim(), locationType: form.locationType.trim() || null, visitType: form.visitType, visitDate: form.visitDate || null, longitude: form.longitude, latitude: form.latitude, regionId: form.regionId, note: form.note.trim() || null, mediaUrls: form.mediaUrls }) }
+function snapshotForm() { return JSON.stringify({ placeName: form.placeName.trim(), locationType: form.locationType.trim() || null, visitType: form.visitType, visitDate: form.visitDate || null, longitude: form.longitude, latitude: form.latitude, regionId: form.regionId, regionPath: form.regionPath, note: form.note.trim() || null, mediaUrls: form.mediaUrls }) }
 async function requestClose() {
   if (saving.value || uploadingCover.value) return
   if (hasUnsavedChanges()) { try { await ElMessageBox.confirm('当前内容尚未保存，确定放弃修改并离开吗？', '未保存的修改', { type: 'warning', confirmButtonText: '放弃修改', cancelButtonText: '继续编辑' }) } catch { return } }
@@ -349,6 +336,7 @@ async function handleMapPick(point) {
   form.longitude = point.longitude
   form.latitude = point.latitude
   form.regionId = point.regionId || null
+  form.regionPath = Array.isArray(point.regionPath) ? point.regionPath : []
   if (point.suggestedName && !form.placeName.trim()) {
     form.placeName = point.suggestedName
   }
@@ -359,6 +347,7 @@ function clearMapPoint() {
   form.longitude = null
   form.latitude = null
   form.regionId = null
+  form.regionPath = []
   selectedRegionName.value = ''
 }
 
@@ -374,6 +363,7 @@ async function save() {
     longitude: form.longitude,
     latitude: form.latitude,
     regionId: form.regionId,
+    regionPath: form.regionPath,
     note: form.note.trim() || null,
     mediaUrls: form.mediaUrls
   }
@@ -480,7 +470,7 @@ p { margin: 0; color: #65777c; font-size: 13px; }
 .more-fields :deep(.el-form-item) { margin-bottom: 8px; }
 .region-option { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category-option, .category-cell { display: inline-flex; align-items: center; gap: 8px; }
-.category-option img, .category-cell img { width: 22px; height: 24px; object-fit: contain; }
+.category-option :deep(.footprint-category-icon), .category-cell :deep(.footprint-category-icon) { width: 22px; height: 24px; }
 .pagination-bar { display: flex; justify-content: center; margin-top: 20px; padding-bottom: 12px; }
 @media (max-width: 700px) {
   .page-header { align-items: stretch; flex-direction: column; }

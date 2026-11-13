@@ -3,12 +3,14 @@ package com.lifelog.travel.footprint;
 import com.baomidou.mybatisplus.annotation.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.lifelog.travel.config.JsonbStringTypeHandler;
+import com.lifelog.travel.config.JsonbRegionPathTypeHandler;
 import lombok.Data;
 import org.apache.ibatis.type.JdbcType;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /** 映射旅行足迹实体及其地理位置、媒体和行政区信息。 */
 @Data
@@ -25,6 +27,9 @@ public class FootSpot {
     private LocalDate visitDate;
     /** 坐标反查得到的最细行政区节点 ID 缓存。 */
     private String regionId;
+    /** 坐标反查得到的完整行政区路径缓存。 */
+    @TableField(value = "region_path", typeHandler = JsonbRegionPathTypeHandler.class, jdbcType = JdbcType.OTHER)
+    private List<Map<String, Object>> regionPath;
     /** 经度，非数据库列，由地理位置字段解析。 */
     @TableField(exist = false)
     private BigDecimal longitude;

@@ -27,7 +27,7 @@
     <section class="lower-grid stats-row">
       <article class="panel trend-panel"><header class="panel-heading"><div><h2>十二个月的节奏</h2><p>日记随月份缓缓铺开</p></div></header><div ref="trendEl" class="trend-chart" /></article>
       <article class="panel mood-panel"><header class="panel-heading"><div><h2>心情分布</h2><p>文字里出现最多的心情</p></div></header><div v-if="moods.length" class="rank-list"><div v-for="item in moods" :key="item.name" class="rank-item"><span class="rank-name">{{ item.name }}</span><span class="rank-track"><i :style="{ width: `${item.ratio}%` }" /></span><strong>{{ item.count }}</strong></div></div><el-empty v-else :image-size="58" description="还没有心情记录" /></article>
-      <article class="panel weather-panel"><header class="panel-heading"><div><h2>天气分布</h2><p>记录天气的日记构成</p></div><span v-if="weatherTotal" class="weather-total">{{ weatherTotal }} 篇</span></header><div v-if="weatherStats.length" class="weather-rank-list"><div v-for="item in weatherStats" :key="item.code" class="weather-rank-item"><img :src="weatherIconUrl(item.code)" alt="" /><span class="weather-rank-name">{{ item.name }}</span><span class="rank-track"><i :style="{ width: `${item.ratio}%` }" /></span><span class="weather-ratio">{{ item.ratio }}%</span><strong>{{ item.count }}</strong></div></div><el-empty v-else :image-size="58" description="还没有天气记录" /></article>
+      <article class="panel weather-panel"><header class="panel-heading"><div><h2>天气分布</h2><p>记录天气的日记构成</p></div><span v-if="weatherTotal" class="weather-total">{{ weatherTotal }} 篇</span></header><div v-if="weatherStats.length" class="weather-rank-list"><div v-for="item in weatherStats" :key="item.code" class="weather-rank-item"><DiaryWeatherIcon :icon="item.icon" :size="24" /><span class="weather-rank-name">{{ item.name }}</span><span class="rank-track"><i :style="{ width: `${item.ratio}%` }" /></span><span class="weather-ratio">{{ item.ratio }}%</span><strong>{{ item.count }}</strong></div></div><el-empty v-else :image-size="58" description="还没有天气记录" /></article>
     </section>
 
     <section class="lower-grid second-grid">
@@ -45,7 +45,8 @@ import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import { Calendar, LocationInformation, Notebook, Picture } from '@element-plus/icons-vue'
 import { getDiaryEntries, getDiaryYears } from '../apis/diary.js'
-import { weatherIconUrl, weatherOption } from '../utils/weather.js'
+import { loadWeatherOptions, weatherOption } from '../utils/weather.js'
+import DiaryWeatherIcon from '../components/DiaryWeatherIcon.vue'
 import { getCssThemeColor, getCssThemePalette } from '@/utils/cssTheme.js'
 
 const router = useRouter()
@@ -97,6 +98,7 @@ const weatherStats = computed(() => {
   return [...counts].map(([code, count]) => ({
     code,
     name: weatherOption(code).name,
+    icon: weatherOption(code).icon,
     count,
     ratio: Math.round(count / total * 100),
   })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN')).slice(0, 7)
@@ -183,6 +185,7 @@ async function loadStatistics() {
   finally { loading.value = false }
 }
 onMounted(async () => {
+  await loadWeatherOptions().catch(() => {})
   try { years.value = [...new Set([currentYear, ...(await getDiaryYears()) || []])].sort((a, b) => b - a) }
   catch { years.value = [currentYear] }
   window.addEventListener('resize', resizeCharts)

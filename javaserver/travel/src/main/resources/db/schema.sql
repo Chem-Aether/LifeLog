@@ -45,13 +45,14 @@ CREATE INDEX IF NOT EXISTS idx_train_waypoint_location ON train_waypoint USING G
 CREATE TABLE IF NOT EXISTS footprint (
     footprint_id BIGSERIAL PRIMARY KEY,
     place_name VARCHAR(200) NOT NULL, visit_type VARCHAR(20) NOT NULL DEFAULT 'travel', visit_date DATE,
-    location geometry(Point,4326), region_id VARCHAR(120),
+    location geometry(Point,4326), region_id VARCHAR(120), region_path JSONB NOT NULL DEFAULT '[]'::jsonb,
     location_type VARCHAR(100), note TEXT,
     media_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_footprint_type CHECK (visit_type IN ('travel','transit')),
     CONSTRAINT chk_footprint_media_urls CHECK (jsonb_typeof(media_urls) = 'array' AND jsonb_array_length(media_urls) <= 9)
 );
+ALTER TABLE footprint ADD COLUMN IF NOT EXISTS region_path JSONB NOT NULL DEFAULT '[]'::jsonb;
 CREATE INDEX IF NOT EXISTS idx_footprint_location ON footprint USING GIST (location);
 CREATE INDEX IF NOT EXISTS idx_footprint_region_id ON footprint (region_id) WHERE region_id IS NOT NULL;
 

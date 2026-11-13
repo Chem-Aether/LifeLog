@@ -49,7 +49,7 @@
           <template #default="{ row }">{{ row.mood || '—' }}</template>
         </el-table-column>
         <el-table-column label="天气" width="112" align="center">
-          <template #default="{ row }"><span v-if="weatherOption(row.weatherCode)" class="weather-cell"><img :src="weatherIconUrl(row.weatherCode)" alt="" />{{ weatherOption(row.weatherCode).name }}</span><span v-else>—</span></template>
+          <template #default="{ row }"><span v-if="weatherOption(row.weatherCode)" class="weather-cell"><DiaryWeatherIcon :icon="weatherOption(row.weatherCode).icon" :size="24" />{{ weatherOption(row.weatherCode).name }}</span><span v-else>—</span></template>
         </el-table-column>
         <el-table-column prop="location" label="地点" min-width="130" show-overflow-tooltip />
         <el-table-column label="标签" width="120">
@@ -69,7 +69,7 @@
         <article v-for="entry in entries" :key="entry.id" class="feed-card">
           <header class="feed-card-head">
             <span class="author-avatar"><el-icon><Notebook /></el-icon></span>
-            <div class="author-copy"><strong>我的日记</strong><div class="entry-meta"><span>{{ formatDate(entry.entryDate) }}</span><span v-if="entry.mood" class="mood-label">{{ entry.mood }}</span><span v-if="weatherOption(entry.weatherCode)" class="weather-meta"><img :src="weatherIconUrl(entry.weatherCode)" alt="" />{{ weatherOption(entry.weatherCode).name }}</span><span v-if="entry.location"><el-icon><LocationInformation /></el-icon>{{ entry.location }}</span></div></div>
+            <div class="author-copy"><strong>我的日记</strong><div class="entry-meta"><span>{{ formatDate(entry.entryDate) }}</span><span v-if="entry.mood" class="mood-label">{{ entry.mood }}</span><span v-if="weatherOption(entry.weatherCode)" class="weather-meta"><DiaryWeatherIcon :icon="weatherOption(entry.weatherCode).icon" :size="18" />{{ weatherOption(entry.weatherCode).name }}</span><span v-if="entry.location"><el-icon><LocationInformation /></el-icon>{{ entry.location }}</span></div></div>
             <el-dropdown trigger="click" @command="command => command === 'edit' ? goToEditor(entry) : removeEntry(entry)">
               <el-button text circle :icon="MoreFilled" aria-label="日记操作" />
               <template #dropdown><el-dropdown-menu><el-dropdown-item command="edit">编辑</el-dropdown-item><el-dropdown-item command="delete" class="delete-item">删除</el-dropdown-item></el-dropdown-menu></template>
@@ -114,7 +114,7 @@
         </div>
       </template>
       <template v-if="detailEntry">
-        <div v-if="weatherOption(detailEntry.weatherCode)" class="detail-weather"><img :src="weatherIconUrl(detailEntry.weatherCode)" alt="" />{{ weatherOption(detailEntry.weatherCode).name }}</div>
+        <div v-if="weatherOption(detailEntry.weatherCode)" class="detail-weather"><DiaryWeatherIcon :icon="weatherOption(detailEntry.weatherCode).icon" :size="30" />{{ weatherOption(detailEntry.weatherCode).name }}</div>
         <div v-if="detailEntry.location" class="detail-location"><el-icon><LocationInformation /></el-icon>{{ detailEntry.location }}</div>
         <div class="detail-content">{{ detailEntry.content || '这篇日记没有正文。' }}</div>
         <div v-if="detailEntry.mediaUrls?.length" class="detail-gallery">
@@ -136,7 +136,8 @@ import {
   deleteDiaryEntry, diaryMediaThumbnailUrl, diaryMediaUrl, getDiaryEntries, getDiarySummary, getDiaryYears,
 } from '../apis/diary.js'
 import { diaryFeedState } from '../utils/feedState.js'
-import { weatherIconUrl, weatherOption } from '../utils/weather.js'
+import { loadWeatherOptions, weatherOption } from '../utils/weather.js'
+import DiaryWeatherIcon from '../components/DiaryWeatherIcon.vue'
 
 const currentYear = new Date().getFullYear()
 const route = useRoute()
@@ -379,6 +380,7 @@ function goToEditor(entry = null) {
 }
 
 onMounted(async () => {
+  await loadWeatherOptions().catch(() => {})
   await loadMetadata()
   const restoreFeed = !isManage.value
     && diaryFeedState.restoreOnReturn
@@ -431,7 +433,7 @@ onMounted(async () => {
 .diary-table :deep(th.el-table__cell) { height:44px; color:#63757d; font-size:11px; font-weight:650; }
 .diary-table :deep(td.el-table__cell) { height:66px; color:#495d64; font-size:12px; }
 .diary-table :deep(.el-table__inner-wrapper::before) { display:none; }
-.weather-cell,.weather-meta { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }.weather-cell img,.weather-meta img { width:24px; height:24px; object-fit:contain; }.weather-meta img { width:18px; height:18px; }.detail-weather { display:flex; align-items:center; gap:7px; margin-bottom:12px; color:#71827e; font-size:12px; }.detail-weather img { width:30px; height:30px; object-fit:contain; }
+.weather-cell,.weather-meta { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }.detail-weather { display:flex; align-items:center; gap:7px; margin-bottom:12px; color:#71827e; font-size:12px; }
 .diary-table :deep(td:first-child .cell) { white-space:nowrap; }
 .table-actions { display:flex; width:100%; align-items:center; justify-content:center; gap:6px; }
 .table-actions :deep(.el-button) { width:30px; height:30px; margin:0; }

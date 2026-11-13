@@ -83,7 +83,7 @@ import { ElMessage } from 'element-plus'
 import { Key, Lock, User } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import AuthShell from './AuthShell.vue'
-import { captcha, register } from '@/apis/auth.js'
+import { captcha, isAuthInitialized, register } from '@/apis/auth.js'
 
 const router = useRouter()
 const formRef = ref()
@@ -154,7 +154,17 @@ async function handleRegister() {
   }
 }
 
-onMounted(loadCaptcha)
+onMounted(async () => {
+  try {
+    const result = await isAuthInitialized()
+    if (result.data) {
+      ElMessage.info('家庭空间已初始化，请联系管理员添加成员')
+      await router.replace('/login')
+      return
+    }
+  } catch { /* registration API provides the definitive server-side guard */ }
+  loadCaptcha()
+})
 onBeforeUnmount(() => {
   if (captchaObjectUrl) URL.revokeObjectURL(captchaObjectUrl)
 })

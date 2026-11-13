@@ -89,6 +89,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
+import { logoutCurrentSession } from '@/apis/auth.js'
 import {
   ArrowRight,
   Calendar,
@@ -120,6 +121,7 @@ async function logout() {
       confirmButtonText: '退出',
       cancelButtonText: '取消',
     })
+    try { await logoutCurrentSession() } catch { /* clear the local session even if auth is restarting */ }
     localStorage.removeItem('token')
     localStorage.removeItem('username')
     router.push('/login')

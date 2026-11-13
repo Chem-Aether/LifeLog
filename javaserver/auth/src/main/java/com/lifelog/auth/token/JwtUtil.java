@@ -7,7 +7,6 @@ import com.auth0.jwt.interfaces.JWTVerifier;
 import com.lifelog.common.config.JwtConfig;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import java.util.Date;
 
 /** 创建并校验身份认证服务使用的 JWT。 */
 @Component
@@ -16,26 +15,24 @@ public class JwtUtil {
     private final JwtConfig jwtConfig;
 
     /**
-     * 创建包含用户标识和账号声明、带有效期的签名令牌。
+     * 创建包含用户身份和可撤销会话标识的长期令牌。
      * @param userId 用户 ID
      * @param account 用户账号
      * @return 签名后的 JWT 字符串
      */
-    public String createToken(Long userId, String account) {
-        long expireTime = jwtConfig.getExpire() * 1000;
-
+    public String createToken(Long userId, String account, String sessionId) {
         return JWT.create()
                 .withClaim("userId", userId)
                 .withClaim("account", account)
-                .withExpiresAt(new Date(System.currentTimeMillis() + expireTime))
+                .withJWTId(sessionId)
                 .sign(Algorithm.HMAC256(jwtConfig.getSecret()));
     }
 
     /**
-     * 验证令牌签名和有效期，并解析令牌内容。
+     * 验证令牌签名并解析令牌内容。
      * @param token 待验证的 JWT 字符串
      * @return 已验证的令牌
-     * @throws com.auth0.jwt.exceptions.JWTVerificationException 令牌无效或已过期时抛出
+     * @throws com.auth0.jwt.exceptions.JWTVerificationException 令牌无效时抛出
      */
     public DecodedJWT verifyToken(String token) {
         JWTVerifier verifier = JWT.require(Algorithm.HMAC256(jwtConfig.getSecret())).build();
@@ -58,5 +55,9 @@ public class JwtUtil {
      */
     public String getAccount(String token) {
         return verifyToken(token).getClaim("account").asString();
+    }
+
+    public String getSessionId(String token) {
+        return verifyToken(token).getId();
     }
 }

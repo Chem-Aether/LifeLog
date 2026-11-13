@@ -44,14 +44,14 @@
               <el-input v-model="profile.account" disabled />
             </el-form-item>
             <el-form-item label="昵称">
-              <el-input v-model.trim="profileForm.userName" maxlength="50" show-word-limit placeholder="输入展示昵称" />
+              <el-input v-model.trim="profileForm.userName" maxlength="50" show-word-limit placeholder="输入展示昵称" :disabled="isVisitor" />
             </el-form-item>
-            <el-button type="primary" :loading="savingProfile" @click="saveProfile">保存资料</el-button>
+            <el-button v-if="!isVisitor" type="primary" :loading="savingProfile" @click="saveProfile">保存资料</el-button>
           </el-form>
         </article>
 
-        <article class="settings-panel">
-          <header><h2>修改密码</h2><p>密码更新后需要重新登录。</p></header>
+        <article v-if="!isVisitor" class="settings-panel">
+          <header><h2>修改密码</h2><p>当前设备保持登录，其他设备需要重新登录。</p></header>
           <el-form label-position="top">
             <el-form-item label="当前密码">
               <el-input v-model="passwordForm.currentPassword" type="password" show-password autocomplete="current-password" />
@@ -66,7 +66,60 @@
           </el-form>
         </article>
       </section>
+
+      <section v-if="isAdmin" class="members-panel">
+        <header class="members-heading">
+          <div><h2>家庭成员</h2><p>家庭成员共同使用旅行、日记和账单记录。</p></div>
+          <el-button type="primary" @click="memberDialog = true">添加成员</el-button>
+        </header>
+        <el-table :data="members" v-loading="membersLoading" row-key="userId" size="small">
+          <el-table-column prop="userName" label="成员" min-width="130">
+            <template #default="{ row }">{{ row.userName || row.account }}</template>
+          </el-table-column>
+          <el-table-column prop="account" label="登录账号" min-width="150" />
+          <el-table-column label="角色" width="140">
+            <template #default="{ row }">
+              <el-select v-if="row.userId !== profile.userId" :model-value="row.role" size="small" @change="changeMemberRole(row, $event)">
+                <el-option label="管理员" value="ADMIN" />
+                <el-option label="成员" value="MEMBER" />
+                <el-option label="游客" value="VISITOR" />
+              </el-select>
+              <span v-else>{{ roleName(row.role) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'" effect="plain">{{ row.enabled ? '启用' : '已停用' }}</el-tag></template>
+          </el-table-column>
+          <el-table-column label="操作" width="110" align="right">
+            <template #default="{ row }">
+              <el-button v-if="row.userId !== profile.userId" link :type="row.enabled ? 'danger' : 'primary'" @click="toggleMember(row)">{{ row.enabled ? '停用' : '启用' }}</el-button>
+              <span v-else class="current-user-label">当前账号</span>
+            </template>
+          </el-table-column>
+          <template #empty><el-empty description="还没有其他家庭成员" :image-size="54" /></template>
+        </el-table>
+      </section>
     </main>
+
+    <el-dialog v-model="memberDialog" title="添加家庭成员" width="440px" destroy-on-close>
+      <p class="dialog-hint">创建后可访问家庭共享空间，请把账号和初始密码交给对方。</p>
+      <el-form ref="memberFormRef" :model="memberForm" :rules="memberRules" label-position="top">
+        <el-form-item label="登录账号" prop="account"><el-input v-model.trim="memberForm.account" maxlength="50" autocomplete="off" /></el-form-item>
+        <el-form-item label="显示名称" prop="userName"><el-input v-model.trim="memberForm.userName" maxlength="50" placeholder="可留空，默认使用登录账号" /></el-form-item>
+        <el-form-item label="初始密码" prop="password"><el-input v-model="memberForm.password" type="password" show-password autocomplete="new-password" /></el-form-item>
+        <el-form-item label="角色" prop="role">
+          <el-select v-model="memberForm.role" class="role-select">
+            <el-option label="管理员" value="ADMIN" />
+            <el-option label="成员" value="MEMBER" />
+            <el-option label="游客" value="VISITOR" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="memberDialog = false">取消</el-button>
+        <el-button type="primary" :loading="creatingMember" @click="createMember">创建成员</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -75,18 +128,34 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowRight, HomeFilled, SwitchButton } from '@element-plus/icons-vue'
-import { getCurrentUser, updateCurrentUser, updatePassword } from '@/apis/auth.js'
+import { createFamilyMember, getCurrentUser, getFamilyMembers, logoutCurrentSession, setFamilyMemberEnabled, setFamilyMemberRole, updateCurrentUser, updatePassword } from '@/apis/auth.js'
 
 const router = useRouter()
 const loading = ref(false)
 const savingProfile = ref(false)
 const savingPassword = ref(false)
-const profile = reactive({ account: '', userName: '', role: '' })
+const membersLoading = ref(false)
+const creatingMember = ref(false)
+const memberDialog = ref(false)
+const memberFormRef = ref()
+const members = ref([])
+const memberForm = reactive({ account: '', userName: '', password: '', role: 'MEMBER' })
+const profile = reactive({ userId: null, account: '', userName: '', role: '' })
 const profileForm = reactive({ userName: '' })
 const passwordForm = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' })
 const displayName = computed(() => profile.userName || profile.account || localStorage.getItem('username') || 'L')
 const initials = computed(() => [...displayName.value][0] || 'L')
-const roleLabel = computed(() => ({ 0: '管理员', 1: '管理员', 2: '普通用户' }[profile.role] || '个人用户'))
+const isAdmin = computed(() => profile.role === 'ADMIN')
+const isVisitor = computed(() => profile.role === 'VISITOR')
+const roleLabel = computed(() => roleName(profile.role))
+const memberRules = {
+  account: [{ required: true, message: '请输入登录账号', trigger: 'blur' }],
+  password: [{ required: true, min: 8, message: '初始密码至少需要 8 位', trigger: 'blur' }],
+}
+
+function roleName(role) {
+  return ({ ADMIN: '管理员', MEMBER: '成员', VISITOR: '游客' })[role] || '成员'
+}
 
 function clearSession() {
   localStorage.removeItem('token')
@@ -100,6 +169,7 @@ async function loadProfile() {
     Object.assign(profile, result.data || {})
     profileForm.userName = profile.userName || ''
     localStorage.setItem('username', profile.userName || profile.account || '个人用户')
+    if (isAdmin.value) await loadMembers()
   } catch { /* interceptor has already reported auth issues */ }
   finally { loading.value = false }
 }
@@ -123,9 +193,10 @@ async function savePassword() {
   savingPassword.value = true
   try {
     await updatePassword({ currentPassword: passwordForm.currentPassword, newPassword: passwordForm.newPassword })
-    ElMessage.success('密码已更新，请重新登录')
-    clearSession()
-    router.push('/login')
+    ElMessage.success('密码已更新')
+    passwordForm.currentPassword = ''
+    passwordForm.newPassword = ''
+    passwordForm.confirmPassword = ''
   } catch (error) {
     ElMessage.error(error?.response?.data?.msg || '密码更新失败')
   } finally { savingPassword.value = false }
@@ -134,9 +205,59 @@ async function savePassword() {
 async function logout() {
   try {
     await ElMessageBox.confirm('确定退出当前账户吗？', '退出登录', { type: 'warning', confirmButtonText: '退出', cancelButtonText: '取消' })
+    try { await logoutCurrentSession() } catch { /* clear local credentials if the server is unavailable */ }
     clearSession()
     router.push('/login')
   } catch { /* cancelled */ }
+}
+
+async function loadMembers() {
+  membersLoading.value = true
+  try { members.value = (await getFamilyMembers()).data || [] }
+  catch (error) { ElMessage.error(error?.response?.data?.msg || '家庭成员加载失败') }
+  finally { membersLoading.value = false }
+}
+
+async function createMember() {
+  try { await memberFormRef.value.validate() } catch { return }
+  creatingMember.value = true
+  try {
+    await createFamilyMember(memberForm)
+    ElMessage.success('家庭成员已创建')
+    memberDialog.value = false
+    Object.assign(memberForm, { account: '', userName: '', password: '', role: 'MEMBER' })
+    await loadMembers()
+  } catch (error) { ElMessage.error(error?.response?.data?.msg || '成员创建失败') }
+  finally { creatingMember.value = false }
+}
+
+async function toggleMember(member) {
+  const nextEnabled = !member.enabled
+  try {
+    await ElMessageBox.confirm(
+      nextEnabled ? `确定重新启用 ${member.userName || member.account} 吗？` : `停用后该成员将无法登录，确定停用 ${member.userName || member.account} 吗？`,
+      nextEnabled ? '启用成员' : '停用成员',
+      { type: nextEnabled ? 'info' : 'warning', confirmButtonText: nextEnabled ? '启用' : '停用', cancelButtonText: '取消' },
+    )
+    await setFamilyMemberEnabled(member.userId, nextEnabled)
+    member.enabled = nextEnabled
+    ElMessage.success(nextEnabled ? '成员已启用' : '成员已停用')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(error?.response?.data?.msg || '成员状态更新失败')
+  }
+}
+
+async function changeMemberRole(member, role) {
+  try {
+    await ElMessageBox.confirm(`将 ${member.userName || member.account} 的角色改为“${roleName(role)}”吗？`, '修改成员角色', {
+      type: 'warning', confirmButtonText: '确认修改', cancelButtonText: '取消',
+    })
+    await setFamilyMemberRole(member.userId, role)
+    member.role = role
+    ElMessage.success('成员角色已更新')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(error?.response?.data?.msg || '成员角色更新失败')
+  }
 }
 
 onMounted(loadProfile)
@@ -178,6 +299,14 @@ onMounted(loadProfile)
 .settings-panel p { margin:5px 0 0; color:#87969b; font-size:12px; }
 .settings-panel :deep(.el-form-item__label) { color:#53676e; font-size:12px; font-weight:600; }
 .settings-panel :deep(.el-button--primary) { min-height:36px; padding:0 16px; border-color:#198b88; border-radius:5px; background:#198b88; }
+.members-panel { margin-top:17px; padding:20px; border:1px solid #e0e8e9; border-radius:7px; background:#fff; }
+.members-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:14px; }
+.members-heading h2 { margin:0; color:#293f46; font-size:16px; font-weight:650; }
+.members-heading p,.dialog-hint { margin:5px 0 0; color:#87969b; font-size:12px; line-height:1.6; }
+.members-heading :deep(.el-button--primary) { min-height:34px; padding:0 14px; border-color:#198b88; border-radius:5px; background:#198b88; }
+.current-user-label { color:#8b999e; font-size:12px; }
+.dialog-hint { margin:0 0 15px; }
+.role-select { width:100%; }
 @media(max-width:760px) {
   .account-topbar { height:52px; padding:0 17px; }
   .topbar-brand { gap:8px; }
@@ -190,5 +319,7 @@ onMounted(loadProfile)
   .page-header h1 { font-size:23px; }
   .profile-panel,.settings-grid { grid-template-columns:1fr; flex-direction:column; }
   .profile-meta { grid-template-columns:1fr 1fr; }
+  .members-panel { padding:15px; }
+  .members-heading { align-items:flex-start; }
 }
 </style>

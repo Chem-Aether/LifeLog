@@ -1,6 +1,7 @@
 package com.lifelog.diary.entry;
 
 import com.lifelog.common.storage.MediaObjectPath;
+import com.lifelog.diary.weather.DiaryWeatherCatalog;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,28 +9,20 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /** 实现日记条目的查询、校验、持久化和关联数据管理。 */
 @Service
 public class DiaryEntryService {
-    private static final Set<Integer> WEATHER_CODES = Set.of(
-            1000, 1001, 1002, 1003, 1004, 1005,
-            2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011,
-            2020, 2021, 2022, 2023, 2024, 2025, 2026,
-            3000, 3001, 3002, 3003, 3004, 3005, 3006, 3007, 3020, 3021, 3022, 3023,
-            4000, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4020, 4021,
-            5000, 5001, 5002, 5003, 5004, 5005, 5020, 5021, 5022, 5023, 5024,
-            6000, 6001, 6002, 6003, 6004, 9000, 9001, 9010, 9011, 9020, 9021, 9022, 9999
-    );
     private final DiaryEntryMapper mapper;
+    private final DiaryWeatherCatalog weatherCatalog;
 
     /**
      * 创建日记业务服务。
      * @param mapper 日记数据访问组件
      */
-    public DiaryEntryService(DiaryEntryMapper mapper) {
+    public DiaryEntryService(DiaryEntryMapper mapper, DiaryWeatherCatalog weatherCatalog) {
         this.mapper = mapper;
+        this.weatherCatalog = weatherCatalog;
     }
 
     /**
@@ -137,13 +130,13 @@ public class DiaryEntryService {
      * @param request 待校验的日记请求
      * @throws ResponseStatusException 请求数据无效时抛出
      */
-    private static void validate(DiaryEntryRequest request) {
+    private void validate(DiaryEntryRequest request) {
         if (request == null || request.title() == null || request.title().isBlank()) throw badRequest("标题不能为空");
         if (request.title().trim().length() > 200) throw badRequest("标题最多200个字符");
         if (request.content() != null && request.content().length() > 20000) throw badRequest("正文最多20000个字符");
         if (request.entryDate() == null) throw badRequest("日记日期不能为空");
         if (request.mood() != null && request.mood().length() > 32) throw badRequest("心情字段过长");
-        if (request.weatherCode() != null && !WEATHER_CODES.contains(request.weatherCode())) throw badRequest("天气代码无效");
+        if (request.weatherCode() != null && !weatherCatalog.containsCode(request.weatherCode())) throw badRequest("天气代码无效");
         if (request.location() != null && request.location().trim().length() > 160) throw badRequest("地点最多160个字符");
         normalizeTags(request.tags());
         normalizeMediaUrls(request.mediaUrls());

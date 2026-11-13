@@ -28,6 +28,8 @@ export const register = (data) => {
     });
 };
 
+export const isAuthInitialized = () => request({ url: '/user/initialized', method: 'get' })
+
 export const getCurrentUser = () => {
     return request({
         url: '/user/me',
@@ -50,3 +52,17 @@ export const updatePassword = (data) => {
         data,
     });
 };
+
+export const logoutCurrentSession = () => request({ url: '/user/logout', method: 'post' })
+export const getFamilyMembers = () => request({ url: '/user/members', method: 'get' })
+export const createFamilyMember = (data) => request({ url: '/user/members', method: 'post', data })
+export const setFamilyMemberEnabled = (userId, enabled) => request({
+    url: `/user/members/${userId}/enabled`,
+    method: 'put',
+    data: { enabled },
+})
+export const setFamilyMemberRole = (userId, role) => request({
+    url: `/user/members/${userId}/role`,
+    method: 'put',
+    data: { role },
+})

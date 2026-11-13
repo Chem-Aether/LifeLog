@@ -14,6 +14,7 @@ spring:
       schema-locations: classpath:db/schema.sql
 jwt:
   secret: ${JWT_SECRET:lifelog-local-dev-secret-change-before-deploy}
-  expire: ${JWT_EXPIRE:86400}
+  auth:
+    internal-secret: ${AUTH_INTERNAL_SECRET:lifelog-local-internal-dev}
 springdoc:
   packages-to-scan: com.lifelog.auth

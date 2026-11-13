@@ -131,6 +131,8 @@ public class TravelImportService {
         spot.setLongitude(csvDecimal(row, columns, "经度"));
         spot.setLatitude(csvDecimal(row, columns, "纬度"));
         spot.setRegionId(csvText(row, columns, "行政区ID"));
+        String regionPath = csvText(row, columns, "行政区路径JSON");
+        spot.setRegionPath(regionPath == null ? List.of() : objectMapper.readValue(regionPath, new TypeReference<>() {}));
         spot.setLocationType(csvText(row, columns, "地点类型"));
         spot.setNote(csvText(row, columns, "旅行心得"));
         String mediaUrls = csvText(row, columns, "媒体URL列表JSON");
@@ -254,6 +256,12 @@ public class TravelImportService {
         spot.setPlaceName(text(row, h, "地点名称", formatter)); spot.setVisitType(text(row, h, "记录性质", formatter));
         spot.setVisitDate(date(row, h, "到访日期", formatter)); spot.setLongitude(decimal(row, h, "经度", formatter));
         spot.setLatitude(decimal(row, h, "纬度", formatter)); spot.setRegionId(text(row, h, "行政区ID", formatter));
+        String regionPath = text(row, h, "行政区路径JSON", formatter);
+        try {
+            spot.setRegionPath(regionPath == null ? List.of() : objectMapper.readValue(regionPath, new TypeReference<>() {}));
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("行政区路径JSON格式无效", exception);
+        }
         spot.setLocationType(text(row, h, "地点类型", formatter));
         spot.setNote(text(row, h, "旅行心得", formatter));
         String mediaUrls = text(row, h, "媒体URL列表JSON", formatter);
