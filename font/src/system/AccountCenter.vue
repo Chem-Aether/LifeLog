@@ -18,7 +18,10 @@
           <h1>账户管理</h1>
           <p>维护当前 LifeLog 空间的登录资料与密码。</p>
         </div>
-        <el-avatar :size="48" class="user-avatar">{{ initials }}</el-avatar>
+        <div class="page-actions">
+          <el-button v-if="isAdmin" plain @click="router.push('/account/monitor')"><el-icon><DataLine /></el-icon>系统监控</el-button>
+          <el-avatar :size="48" class="user-avatar">{{ initials }}</el-avatar>
+        </div>
       </header>
 
       <section class="profile-panel">
@@ -99,6 +102,7 @@
           <template #empty><el-empty description="还没有其他家庭成员" :image-size="54" /></template>
         </el-table>
       </section>
+
     </main>
 
     <el-dialog v-model="memberDialog" title="添加家庭成员" width="440px" destroy-on-close>
@@ -127,7 +131,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowRight, HomeFilled, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowRight, DataLine, HomeFilled, SwitchButton } from '@element-plus/icons-vue'
 import { createFamilyMember, getCurrentUser, getFamilyMembers, logoutCurrentSession, setFamilyMemberEnabled, setFamilyMemberRole, updateCurrentUser, updatePassword } from '@/apis/auth.js'
 
 const router = useRouter()
@@ -281,6 +285,7 @@ onMounted(loadProfile)
 .section-eyebrow { color:#198b88; font-size:12px; font-weight:650; }
 .page-header h1 { margin:9px 0 7px; color:#203a42; font-size:27px; font-weight:650; }
 .page-header p { margin:0; color:#768990; font-size:13px; }
+.page-actions { display:flex; align-items:center; gap:14px; }
 .user-avatar,.profile-mark { color:#176d6b; background:#dcefed; font-weight:700; }
 .profile-panel { display:flex; align-items:stretch; justify-content:space-between; gap:16px; margin-top:24px; }
 .profile-card,.profile-meta,.settings-panel { border:1px solid #e0e8e9; border-radius:7px; background:#fff; }
@@ -317,6 +322,7 @@ onMounted(loadProfile)
   .topbar-link,.logout-button { justify-content:center; width:34px; height:34px; }
   .account-main { padding:27px 17px 22px; }
   .page-header h1 { font-size:23px; }
+  .page-actions { gap:8px; }
   .profile-panel,.settings-grid { grid-template-columns:1fr; flex-direction:column; }
   .profile-meta { grid-template-columns:1fr 1fr; }
   .members-panel { padding:15px; }

@@ -6,3 +6,4 @@ mapbox-vector-tile==2.2.0
 shapely==2.1.2
 tqdm==4.67.1
 pillow-lunasvg==0.1.1
+psutil==7.1.3

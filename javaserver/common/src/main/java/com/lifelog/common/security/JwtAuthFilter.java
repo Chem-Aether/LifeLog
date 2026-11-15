@@ -37,6 +37,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 || path.startsWith("/travel/icons/")
                 || path.equals("/diary/weather")
                 || path.startsWith("/diary/weather/")
+                || path.equals("/internal/monitor")
                 || path.equals("/swagger-ui.html")
                 || path.startsWith("/swagger-ui/")
                 || path.startsWith("/v3/api-docs");

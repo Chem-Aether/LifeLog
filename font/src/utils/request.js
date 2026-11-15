@@ -36,6 +36,7 @@ const attachInterceptors = (service, includeToken = true) => {
     response => response.config.fullResponse ? response : response.data,
     (error) => {
       const response = error.response
+      if (error.config?.silent) return Promise.reject(error)
       if (!response) {
         ElMessage.error('网络异常或服务器未启动')
         return Promise.reject(error)

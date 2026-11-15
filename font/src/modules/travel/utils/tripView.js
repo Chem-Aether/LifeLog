@@ -58,7 +58,6 @@ export function toTrainTrip(record) {
     more: details([
       ['发车时间', dateTime(record.departureTime)], ['到达时间', dateTime(record.arrivalTime)],
       ['列车类型', trainType], ['车型', trainModel],
-      ['类型/车型', trainType && trainModel ? `${trainType} / ${trainModel}` : trainType || trainModel],
       ['始发站', record.originStationName], ['终到站', record.terminalStationName],
       ['里程', record.mileageKm == null ? '' : `${record.mileageKm} km`], ['席别', record.seatType],
       ['车厢', record.carriageNo], ['座位', record.seatNo], ['备注', record.note]

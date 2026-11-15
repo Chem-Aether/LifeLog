@@ -66,3 +66,4 @@ export const setFamilyMemberRole = (userId, role) => request({
     method: 'put',
     data: { role },
 })
+export const getSystemMonitor = () => request({ url: '/admin/monitor', method: 'get', silent: true })

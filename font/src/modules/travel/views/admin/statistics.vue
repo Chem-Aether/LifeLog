@@ -565,10 +565,7 @@ function paintCharts() {
       const model = modelFamily(detail(event.ticket, '机型'))
       aircraftCounts.set(model, (aircraftCounts.get(model) || 0) + 1)
     } else {
-      const value = detail(event.ticket, '类型/车型')
-      const [, ...modelParts] = value.split(' / ')
-      const modelValue = modelParts.join(' / ')
-      const model = modelFamily(modelValue)
+      const model = modelFamily(event.ticket.record?.trainModel || '')
       trainModelCounts.set(model, (trainModelCounts.get(model) || 0) + 1)
     }
   }
