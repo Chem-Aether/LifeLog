@@ -5,48 +5,42 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Update;
+
 import java.util.List;
 
-/** 提供列车行程及 PostGIS 线路几何的数据访问操作。 */
+/** 提供列车行程和关联线路的查询。 */
 @Mapper
 public interface TrainRecordMapper extends BaseMapper<TrainRecord> {
-    /** 分页查询铁路行程并直接读取线路 GeoJSON。 */
     @Select({"<script>",
-            "SELECT train_id AS \"trainId\", train_no AS \"trainNo\", train_type AS \"trainType\", train_model AS \"trainModel\",",
-            "start_station_name AS \"startStationName\", departure_time AS \"departureTime\",",
-            "end_station_name AS \"endStationName\", arrival_time AS \"arrivalTime\",",
-            "origin_station_name AS \"originStationName\", terminal_station_name AS \"terminalStationName\",",
-            "carriage_no AS \"carriageNo\", seat_no AS \"seatNo\", seat_type AS \"seatType\", mileage_km AS \"mileageKm\",",
-            "ST_AsGeoJSON(route_geometry) AS \"routeGeoJson\", note FROM train_record",
+            "SELECT tr.train_id AS \"trainId\", tr.trajectory_id AS \"trajectoryId\", tr.train_no AS \"trainNo\", tr.train_type AS \"trainType\", tr.train_model AS \"trainModel\",",
+            "tr.start_station_name AS \"startStationName\", tr.departure_time AS \"departureTime\",",
+            "tr.end_station_name AS \"endStationName\", tr.arrival_time AS \"arrivalTime\",",
+            "tr.origin_station_name AS \"originStationName\", tr.terminal_station_name AS \"terminalStationName\",",
+            "tr.carriage_no AS \"carriageNo\", tr.seat_no AS \"seatNo\", tr.seat_type AS \"seatType\", tr.mileage_km AS \"mileageKm\",",
+            "ST_AsGeoJSON(route.route_geometry) AS \"routeGeoJson\", tr.note FROM train_record tr",
+            "JOIN trajectory route ON route.trajectory_id = tr.trajectory_id",
             "<where>",
-            "<if test='dto.trainNo != null and dto.trainNo != \"\"'>AND train_no LIKE CONCAT('%', #{dto.trainNo}, '%')</if>",
-            "<if test='dto.startStationName != null and dto.startStationName != \"\"'>AND start_station_name LIKE CONCAT('%', #{dto.startStationName}, '%')</if>",
-            "<if test='dto.endStationName != null and dto.endStationName != \"\"'>AND end_station_name LIKE CONCAT('%', #{dto.endStationName}, '%')</if>",
-            "<if test='dto.departureTimeStart != null'>AND departure_time &gt;= #{dto.departureTimeStart}</if>",
-            "<if test='dto.departureTimeEnd != null'>AND departure_time &lt;= #{dto.departureTimeEnd}</if>",
-            "</where>",
-            "ORDER BY departure_time DESC, train_id DESC",
-            "</script>"})
+            "<if test='dto.trainNo != null and dto.trainNo != \"\"'>AND tr.train_no LIKE CONCAT('%', #{dto.trainNo}, '%')</if>",
+            "<if test='dto.startStationName != null and dto.startStationName != \"\"'>AND tr.start_station_name LIKE CONCAT('%', #{dto.startStationName}, '%')</if>",
+            "<if test='dto.endStationName != null and dto.endStationName != \"\"'>AND tr.end_station_name LIKE CONCAT('%', #{dto.endStationName}, '%')</if>",
+            "<if test='dto.departureTimeStart != null'>AND tr.departure_time &gt;= #{dto.departureTimeStart}</if>",
+            "<if test='dto.departureTimeEnd != null'>AND tr.departure_time &lt;= #{dto.departureTimeEnd}</if>",
+            "</where>", "ORDER BY tr.departure_time DESC, tr.train_id DESC", "</script>"})
     Page<TrainRecord> selectPageWithRoute(Page<TrainRecord> page, @Param("dto") TrainRecordQueryDTO dto);
 
-    /** 根据行程 ID 查询记录并读取线路 GeoJSON。 */
-    @Select("SELECT train_id, train_no, train_type, train_model, start_station_name, departure_time, " +
-            "end_station_name, arrival_time, origin_station_name, terminal_station_name, carriage_no, seat_no, seat_type, mileage_km, " +
-            "ST_AsGeoJSON(route_geometry) AS route_geo_json, note " +
-            "FROM train_record WHERE train_id = #{id}")
+    @Select("SELECT tr.train_id AS \"trainId\", tr.trajectory_id AS \"trajectoryId\", tr.train_no AS \"trainNo\", tr.train_type AS \"trainType\", tr.train_model AS \"trainModel\", " +
+            "tr.start_station_name AS \"startStationName\", tr.departure_time AS \"departureTime\", tr.end_station_name AS \"endStationName\", tr.arrival_time AS \"arrivalTime\", " +
+            "tr.origin_station_name AS \"originStationName\", tr.terminal_station_name AS \"terminalStationName\", tr.carriage_no AS \"carriageNo\", tr.seat_no AS \"seatNo\", tr.seat_type AS \"seatType\", tr.mileage_km AS \"mileageKm\", " +
+            "ST_AsGeoJSON(route.route_geometry) AS \"routeGeoJson\", tr.note FROM train_record tr JOIN trajectory route ON route.trajectory_id = tr.trajectory_id WHERE tr.train_id = #{id}")
     TrainRecord selectRecordById(@Param("id") Long id);
 
-    /** 更新列车线路几何。 */
-    @Update("UPDATE train_record SET route_geometry = CASE WHEN #{geoJson} IS NULL OR #{geoJson} = '' THEN NULL " +
-            "ELSE ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(#{geoJson}), 4326)) END WHERE train_id = #{id}")
-    int updateRoute(@Param("id") Long id, @Param("geoJson") String geoJson);
-
-    /** 查询铁路行程，可按发车年份筛选。 */
-    @Select({"<script>", "SELECT train_id, train_no, train_type, train_model, start_station_name, departure_time,",
-            "end_station_name, arrival_time, origin_station_name, terminal_station_name, carriage_no, seat_no, seat_type, mileage_km,",
-            "ST_AsGeoJSON(route_geometry) AS route_geo_json, note FROM train_record",
-            "<if test='year != null'>WHERE departure_time &gt;= make_date(#{year},1,1) AND departure_time &lt; make_date(#{year}+1,1,1)</if>",
-            "ORDER BY departure_time DESC", "</script>"})
+    @Select({"<script>",
+            "SELECT tr.train_id AS \"trainId\", tr.trajectory_id AS \"trajectoryId\", tr.train_no AS \"trainNo\", tr.train_type AS \"trainType\", tr.train_model AS \"trainModel\",",
+            "tr.start_station_name AS \"startStationName\", tr.departure_time AS \"departureTime\", tr.end_station_name AS \"endStationName\", tr.arrival_time AS \"arrivalTime\",",
+            "tr.origin_station_name AS \"originStationName\", tr.terminal_station_name AS \"terminalStationName\", tr.carriage_no AS \"carriageNo\", tr.seat_no AS \"seatNo\", tr.seat_type AS \"seatType\", tr.mileage_km AS \"mileageKm\",",
+            "ST_AsGeoJSON(route.route_geometry) AS \"routeGeoJson\", tr.note FROM train_record tr",
+            "JOIN trajectory route ON route.trajectory_id = tr.trajectory_id",
+            "<if test='year != null'>WHERE tr.departure_time &gt;= make_date(#{year},1,1) AND tr.departure_time &lt; make_date(#{year}+1,1,1)</if>",
+            "ORDER BY tr.departure_time DESC, tr.train_id DESC", "</script>"})
     List<TrainRecord> selectRecords(@Param("year") Integer year);
 }

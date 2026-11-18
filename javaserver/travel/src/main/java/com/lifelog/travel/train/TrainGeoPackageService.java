@@ -76,7 +76,7 @@ public class TrainGeoPackageService {
             statement.execute("CREATE TABLE gpkg_geometry_columns (table_name TEXT NOT NULL, column_name TEXT NOT NULL, geometry_type_name TEXT NOT NULL, srs_id INTEGER NOT NULL, z TINYINT NOT NULL, m TINYINT NOT NULL, PRIMARY KEY (table_name, column_name), FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name), FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id))");
             statement.execute("CREATE TABLE train_records (train_id INTEGER PRIMARY KEY, train_no TEXT NOT NULL, train_type TEXT, train_model TEXT, start_station_name TEXT NOT NULL, departure_time TEXT NOT NULL, end_station_name TEXT NOT NULL, arrival_time TEXT, origin_station_name TEXT, terminal_station_name TEXT, carriage_no TEXT, seat_no TEXT, seat_type TEXT, mileage_km REAL, note TEXT)");
             statement.execute("CREATE TABLE train_routes (fid INTEGER PRIMARY KEY AUTOINCREMENT, train_id INTEGER NOT NULL UNIQUE, geom GEOMETRY NOT NULL, FOREIGN KEY (train_id) REFERENCES train_records(train_id))");
-            statement.execute("CREATE TABLE train_waypoints (fid INTEGER PRIMARY KEY AUTOINCREMENT, train_id INTEGER NOT NULL, sequence INTEGER NOT NULL, station_name TEXT NOT NULL, arrival_time TEXT, departure_time TEXT, longitude REAL, latitude REAL, geom POINT, FOREIGN KEY (train_id) REFERENCES train_records(train_id))");
+            statement.execute("CREATE TABLE train_waypoints (fid INTEGER PRIMARY KEY AUTOINCREMENT, train_id INTEGER NOT NULL, sequence INTEGER NOT NULL, station_name TEXT NOT NULL, longitude REAL, latitude REAL, geom POINT, FOREIGN KEY (train_id) REFERENCES train_records(train_id))");
             statement.execute("INSERT INTO gpkg_spatial_ref_sys VALUES ('Undefined Cartesian', -1, 'NONE', -1, 'undefined', 'undefined Cartesian coordinate reference system')");
             statement.execute("INSERT INTO gpkg_spatial_ref_sys VALUES ('Undefined Geographic', 0, 'NONE', 0, 'undefined', 'undefined geographic coordinate reference system')");
             statement.execute("INSERT INTO gpkg_spatial_ref_sys VALUES ('WGS 84 geodetic', 4326, 'EPSG', 4326, '" + WGS84_WKT.replace("'", "''") + "', 'longitude/latitude coordinates on the WGS 84 spheroid')");
@@ -137,17 +137,16 @@ public class TrainGeoPackageService {
 
     /** 将指定行程的途经站及其点几何写入 GeoPackage。 */
     private void insertWaypoints(Connection connection, Set<Long> trainIds) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("INSERT INTO train_waypoints (train_id,sequence,station_name,arrival_time,departure_time,longitude,latitude,geom) VALUES (?,?,?,?,?,?,?,?)")) {
+        try (PreparedStatement statement = connection.prepareStatement("INSERT INTO train_waypoints (train_id,sequence,station_name,longitude,latitude,geom) VALUES (?,?,?,?,?,?)")) {
             for (TrainWaypoint point : waypoints.selectAllRecords()) {
                 if (!trainIds.contains(point.getTrainId())) continue;
                 statement.setLong(1, point.getTrainId()); statement.setInt(2, point.getSequence());
                 statement.setString(3, point.getStationName());
-                statement.setString(4, string(point.getArrivalTime())); statement.setString(5, string(point.getDepartureTime()));
                 if (point.getLongitude() == null || point.getLatitude() == null) {
-                    statement.setNull(6, Types.DOUBLE); statement.setNull(7, Types.DOUBLE); statement.setNull(8, Types.BLOB);
+                    statement.setNull(4, Types.DOUBLE); statement.setNull(5, Types.DOUBLE); statement.setNull(6, Types.BLOB);
                 } else {
-                    statement.setBigDecimal(6, point.getLongitude()); statement.setBigDecimal(7, point.getLatitude());
-                    statement.setBytes(8, pointBlob(point.getLongitude().doubleValue(), point.getLatitude().doubleValue()));
+                    statement.setBigDecimal(4, point.getLongitude()); statement.setBigDecimal(5, point.getLatitude());
+                    statement.setBytes(6, pointBlob(point.getLongitude().doubleValue(), point.getLatitude().doubleValue()));
                 }
                 statement.addBatch();
             }
@@ -191,12 +190,11 @@ public class TrainGeoPackageService {
     private Map<Long, List<TrainWaypoint>> readWaypoints(Connection connection) throws SQLException {
         Map<Long, List<TrainWaypoint>> result = new HashMap<>();
         if (!hasTable(connection, "train_waypoints")) return result;
-        try (Statement statement = connection.createStatement(); ResultSet rows = statement.executeQuery("SELECT train_id,sequence,station_name,arrival_time,departure_time,longitude,latitude,geom FROM train_waypoints ORDER BY train_id,sequence")) {
+        try (Statement statement = connection.createStatement(); ResultSet rows = statement.executeQuery("SELECT train_id,sequence,station_name,longitude,latitude,geom FROM train_waypoints ORDER BY train_id,sequence")) {
             while (rows.next()) {
                 TrainWaypoint point = new TrainWaypoint();
                 point.setTrainId(rows.getLong("train_id")); point.setSequence(rows.getInt("sequence"));
                 point.setStationName(rows.getString("station_name"));
-                point.setArrivalTime(dateTime(rows.getString("arrival_time"))); point.setDepartureTime(dateTime(rows.getString("departure_time")));
                 point.setLongitude(rows.getBigDecimal("longitude")); point.setLatitude(rows.getBigDecimal("latitude"));
                 byte[] geometry = rows.getBytes("geom");
                 if (geometry != null) {

@@ -51,12 +51,18 @@ const flightTicketFields = (params) => ({
 
     // 表字段：中文名 + ICAO
     departureAirportName: params.departureAirportName,
+    departureIata: params.departureIata,
+    departureLongitude: params.departureLongitude,
+    departureLatitude: params.departureLatitude,
     departureTerminal: params.departureTerminal,
     boardingMethod: params.boardingMethod,
     departureIcao: params.departureIcao,
     departureTime: params.departureTime,
 
     arrivalAirportName: params.arrivalAirportName,
+    arrivalIata: params.arrivalIata,
+    arrivalLongitude: params.arrivalLongitude,
+    arrivalLatitude: params.arrivalLatitude,
     arrivalTerminal: params.arrivalTerminal,
     deboardingMethod: params.deboardingMethod,
     arrivalIcao: params.arrivalIcao,

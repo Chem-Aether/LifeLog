@@ -6,12 +6,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
+import com.lifelog.travel.region.LitRegionService;
 
 import java.time.Duration;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /** 处理轨迹采样、展示几何和记录摘要。 */
@@ -20,10 +19,12 @@ public class TrajectoryService {
     private static final int MAX_POINTS = 200_000;
     private final TrajectoryMapper mapper;
     private final TrajectoryPointMapper pointMapper;
+    private final LitRegionService litRegionService;
 
-    public TrajectoryService(TrajectoryMapper mapper, TrajectoryPointMapper pointMapper) {
+    public TrajectoryService(TrajectoryMapper mapper, TrajectoryPointMapper pointMapper, LitRegionService litRegionService) {
         this.mapper = mapper;
         this.pointMapper = pointMapper;
+        this.litRegionService = litRegionService;
     }
 
     public java.util.Map<String, Object> findPage(TrajectoryQueryDTO query) {
@@ -52,7 +53,13 @@ public class TrajectoryService {
         };
     }
 
-    public List<Trajectory> findMapRoutes(Double west, Double south, Double east, Double north, Double zoom, Integer year) {
+    public List<Trajectory> findMapRoutes(TrajectoryMapQueryDTO query) {
+        Double west = query.getWest();
+        Double south = query.getSouth();
+        Double east = query.getEast();
+        Double north = query.getNorth();
+        Double zoom = query.getZoom();
+        Integer year = query.getYear();
         if (west == null || south == null || east == null || north == null || zoom == null
                 || west < -180 || east > 180 || south < -90 || north > 90 || west >= east || south >= north) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "地图范围参数无效");
@@ -64,49 +71,38 @@ public class TrajectoryService {
     public Trajectory findById(Long id) {
         Trajectory trajectory = mapper.selectWithRoute(id);
         if (trajectory == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "轨迹不存在");
+        rejectRailway(trajectory);
         trajectory.setPoints(pointMapper.selectByTrajectoryId(id));
         return trajectory;
     }
 
     @Transactional
     public Trajectory save(Trajectory trajectory) {
+        if ("train".equalsIgnoreCase(trajectory == null ? null : trajectory.getActivityType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "铁路轨迹请通过铁路车票管理");
+        }
         prepare(trajectory);
         trajectory.setTrajectoryId(null);
         mapper.insert(trajectory);
         persistPoints(trajectory);
+        litRegionService.replaceTransit(trajectory.getTrajectoryId(), trajectory.getRegionPaths() == null ? List.of() : trajectory.getRegionPaths());
         return findById(trajectory.getTrajectoryId());
     }
 
     @Transactional
-    public java.util.Map<String, Object> saveBatch(List<Trajectory> trajectories) {
-        if (trajectories == null || trajectories.isEmpty() || trajectories.size() > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "批量轨迹数量须为 1 到 100 条");
-        }
-        long pointCount = trajectories.stream().filter(Objects::nonNull)
-                .map(Trajectory::getPoints).filter(Objects::nonNull).mapToLong(List::size).sum();
-        if (pointCount > 500_000) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "单次批量导入最多支持 500,000 个采样点");
-        }
-        trajectories.forEach(this::prepare);
-        List<Map<String, Object>> imported = new ArrayList<>(trajectories.size());
-        for (Trajectory trajectory : trajectories) {
-            trajectory.setTrajectoryId(null);
-            mapper.insert(trajectory);
-            persistPoints(trajectory);
-            imported.add(Map.of("trajectoryId", trajectory.getTrajectoryId(),
-                    "name", trajectory.getName(), "pointCount", trajectory.getPointCount()));
-        }
-        return Map.of("totalImported", imported.size(), "trajectories", imported);
-    }
-
-    @Transactional
     public Trajectory update(Long id, Trajectory trajectory) {
-        if (mapper.selectById(id) == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "轨迹不存在");
+        Trajectory existing = mapper.selectById(id);
+        if (existing == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "轨迹不存在");
+        rejectRailway(existing);
+        if ("train".equalsIgnoreCase(trajectory == null ? null : trajectory.getActivityType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "铁路轨迹请通过铁路车票管理");
+        }
         prepare(trajectory);
         trajectory.setTrajectoryId(id);
         mapper.updateById(trajectory);
         pointMapper.deleteByTrajectoryId(id);
         persistPoints(trajectory);
+        litRegionService.replaceTransit(id, trajectory.getRegionPaths() == null ? List.of() : trajectory.getRegionPaths());
         return findById(id);
     }
 
@@ -181,12 +177,24 @@ public class TrajectoryService {
     }
 
     public void delete(Long id) {
+        if (mapper.isRailwayRoute(id)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "铁路轨迹请通过铁路车票管理");
+        }
         if (mapper.deleteById(id) == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "轨迹不存在");
     }
 
     public int deleteBatch(List<Long> ids) {
         List<Long> valid = ids == null ? List.of() : ids.stream().filter(Objects::nonNull).filter(id -> id > 0).distinct().toList();
         if (valid.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择要删除的轨迹");
+        if (valid.stream().anyMatch(mapper::isRailwayRoute)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "铁路轨迹请通过铁路车票管理");
+        }
         return mapper.delete(new LambdaQueryWrapper<Trajectory>().in(Trajectory::getTrajectoryId, valid));
+    }
+
+    private void rejectRailway(Trajectory trajectory) {
+        if ("train".equalsIgnoreCase(trajectory.getActivityType())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "轨迹不存在");
+        }
     }
 }

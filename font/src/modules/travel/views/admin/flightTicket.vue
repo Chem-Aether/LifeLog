@@ -157,7 +157,9 @@ const formatTableDateTime = (_row, _column, value) => value ? String(value).repl
 const formatAirport = (row, side) => {
   const name = row[`${side}AirportName`]
   const icao = row[`${side}Icao`]
-  return [name, icao ? `(${icao})` : ''].filter(Boolean).join(' ') || '-'
+  const iata = row[`${side}Iata`]
+  const codes = [iata, icao].filter(Boolean).join('/')
+  return [name, codes ? `(${codes})` : ''].filter(Boolean).join(' ') || '-'
 }
 const formatStopovers = stopovers => Array.isArray(stopovers)
   ? stopovers.map(item => item?.name || item?.icao).filter(Boolean).join('、') || '-'
@@ -187,13 +189,19 @@ const handleAirportSelect = (suggestion, type) => {
   if (type === 'formDeparture') {
     // 提交后端：ICAO
     item.departureIcao = code
+    item.departureIata = suggestion.iata || ''
     // 展示/入库中文名
     item.departureAirportName = name
+    item.departureLongitude = suggestion.longitude ?? null
+    item.departureLatitude = suggestion.latitude ?? null
     item.departureAirportNameDisplay = display
   }
   if (type === 'formArrival') {
     item.arrivalIcao = code
+    item.arrivalIata = suggestion.iata || ''
     item.arrivalAirportName = name
+    item.arrivalLongitude = suggestion.longitude ?? null
+    item.arrivalLatitude = suggestion.latitude ?? null
     item.arrivalAirportNameDisplay = display
   }
   if (type === 'formStopover') {
@@ -254,8 +262,10 @@ watch(() => route.fullPath, async () => {
 const fillAirportDisplays = (list = []) => {
   return (list || []).map(item => {
     // 入库字段：airport 是中文名，icao 是码；展示两者组合
-    item.departureAirportNameDisplay = item.departureAirportName && item.departureIcao ? `${item.departureAirportName} (${item.departureIcao})` : (item.departureAirportName || item.departureIcao || '')
-    item.arrivalAirportNameDisplay = item.arrivalAirportName && item.arrivalIcao ? `${item.arrivalAirportName} (${item.arrivalIcao})` : (item.arrivalAirportName || item.arrivalIcao || '')
+    const departureCodes = [item.departureIata, item.departureIcao].filter(Boolean).join('/')
+    const arrivalCodes = [item.arrivalIata, item.arrivalIcao].filter(Boolean).join('/')
+    item.departureAirportNameDisplay = [item.departureAirportName, departureCodes ? `(${departureCodes})` : ''].filter(Boolean).join(' ')
+    item.arrivalAirportNameDisplay = [item.arrivalAirportName, arrivalCodes ? `(${arrivalCodes})` : ''].filter(Boolean).join(' ')
 
     // 经停机场表里只有中文，展示直接用中文即可
     const stopover = item.stopovers?.[0]
@@ -342,7 +352,7 @@ const handleEdit = (item, idx) => {
 }
 const beginEdit = (item, idx) => {
   editIndex.value = idx
-  const source = item ? JSON.parse(JSON.stringify(item)) : { flightNo: '', aircraftRegistration: '', aircraftType: '', airline: '', departureAirportName: '', departureAirportNameDisplay: '', departureTerminal: '', boardingMethod: '', departureIcao: '', departureTime: '', distanceKm: 0, arrivalAirportName: '', arrivalAirportNameDisplay: '', arrivalTerminal: '', deboardingMethod: '', arrivalIcao: '', arrivalTime: '', stopovers: [], seatNo: '', cabinClass: '', note: '', stopoverDisplay: '' }
+  const source = item ? JSON.parse(JSON.stringify(item)) : { flightNo: '', aircraftRegistration: '', aircraftType: '', airline: '', departureAirportName: '', departureIata: '', departureLongitude: null, departureLatitude: null, departureAirportNameDisplay: '', departureTerminal: '', boardingMethod: '', departureIcao: '', departureTime: '', distanceKm: 0, arrivalAirportName: '', arrivalIata: '', arrivalLongitude: null, arrivalLatitude: null, arrivalAirportNameDisplay: '', arrivalTerminal: '', deboardingMethod: '', arrivalIcao: '', arrivalTime: '', stopovers: [], seatNo: '', cabinClass: '', note: '', stopoverDisplay: '' }
   editBackup.value = JSON.parse(JSON.stringify(source))
   editItem.value = source
 }

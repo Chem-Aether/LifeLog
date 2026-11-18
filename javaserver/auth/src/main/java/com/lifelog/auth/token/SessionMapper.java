@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Mapper;
 
+/** 持久化登录会话并查询关联账号状态。 */
 @Mapper
 public interface SessionMapper {
     @Insert("INSERT INTO auth_session (session_id, user_id) VALUES (#{sessionId}, #{userId})")

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 绑定监控服务地址、启用状态及数据库清单。 */
 @Data
 @Component
 @ConfigurationProperties(prefix = "monitor")

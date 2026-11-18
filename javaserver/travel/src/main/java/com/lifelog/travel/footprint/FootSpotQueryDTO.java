@@ -7,8 +7,6 @@ import lombok.Data;
 public class FootSpotQueryDTO {
     /** 到访年份。 */
     private Integer year;
-    /** 足迹性质筛选，可选值为 travel 或 transit。 */
-    private String visitType;
     /** 地点名称关键字。 */
     private String keyword;
     /** 地点分类编码。 */

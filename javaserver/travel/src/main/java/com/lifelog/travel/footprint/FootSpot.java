@@ -21,8 +21,6 @@ public class FootSpot {
     private Long footprintId;
     /** 地点名称。 */
     private String placeName;
-    /** 记录类型，例如旅行或途经。 */
-    private String visitType;
     /** 到访日期。 */
     private LocalDate visitDate;
     /** 坐标反查得到的最细行政区节点 ID 缓存。 */

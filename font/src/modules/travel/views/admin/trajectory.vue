@@ -122,6 +122,7 @@ import { MAP_BASE_URL } from '@/utils/request.js'
 import { subwayMapLayers } from '@/modules/travel/utils/subwayMapLayers.js'
 import TravelDataTools from '@/modules/travel/components/TravelDataTools.vue'
 import { downloadTrajectoryCsvTemplate, parseTrajectoryFile } from '@/modules/travel/utils/trajectoryImport.js'
+import { calculateRouteRegionPaths, notifyTravelRoutesChanged, trajectoryGeometry } from '@/modules/travel/utils/regionLighting.js'
 
 const activityOptions = [{ label: '步行', value: 'walk' }, { label: '骑行', value: 'bike' }, { label: '驾车', value: 'drive' }, { label: '公共交通', value: 'transit' }, { label: '火车', value: 'train' }, { label: '飞机', value: 'plane' }, { label: '船舶', value: 'ship' }, { label: '其他', value: 'other' }]
 const route = useRoute()
@@ -398,7 +399,10 @@ async function save() {
   saving.value = true
   try {
     const payload = { ...form, name: form.name.trim(), startedAt: toIso(form.startedAt), endedAt: form.endedAt ? toIso(form.endedAt) : null, points: form.points.map((point, index) => ({ ...point, sequence: index + 1, recordedAt: toIso(point.recordedAt) })) }
-    if (form.trajectoryId) await updateTrajectory(form.trajectoryId, payload); else await addTrajectory(payload)
+    payload.regionPaths = await calculateRouteRegionPaths(trajectoryGeometry(payload.points), payload.startedAt)
+    if (form.trajectoryId) await updateTrajectory(form.trajectoryId, payload)
+    else await addTrajectory(payload)
+    notifyTravelRoutesChanged()
     ElMessage.success('轨迹已保存'); allowNavigation = true; await router.push('/travel/admin/trajectory')
   } catch (error) { ElMessage.error(error?.response?.data?.message || '轨迹保存失败') }
   finally { saving.value = false }
@@ -422,7 +426,7 @@ async function removeRows(ids, message) {
   if (!ids.length) return
   try { await ElMessageBox.confirm(message, '删除轨迹', { type: 'warning' }) } catch { return }
   deleting.value = true
-  try { await deleteTrajectories(ids); ElMessage.success('轨迹已删除'); selected.value = []; await loadRows() }
+  try { await deleteTrajectories(ids); notifyTravelRoutesChanged(); ElMessage.success('轨迹已删除'); selected.value = []; await loadRows() }
   catch { ElMessage.error('删除失败') }
   finally { deleting.value = false }
 }

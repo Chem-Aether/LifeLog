@@ -1,12 +1,13 @@
 package com.lifelog.travel.flight;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 
@@ -29,21 +30,14 @@ public class FlightRecordService {
      * @return 航班分页对象
      */
     public Page<FlightRecord> list(FlightRecordQueryDTO dto) {
-        LambdaQueryWrapper<FlightRecord> query = new LambdaQueryWrapper<>();
-        query.like(StringUtils.hasText(dto.getFlightNo()), FlightRecord::getFlightNo, dto.getFlightNo());
-        query.like(StringUtils.hasText(dto.getDepartureIcao()), FlightRecord::getDepartureIcao, dto.getDepartureIcao());
-        query.like(StringUtils.hasText(dto.getArrivalIcao()), FlightRecord::getArrivalIcao, dto.getArrivalIcao());
-        query.ge(dto.getDepartureTimeStart() != null, FlightRecord::getDepartureTime, dto.getDepartureTimeStart());
-        query.le(dto.getDepartureTimeEnd() != null, FlightRecord::getDepartureTime, dto.getDepartureTimeEnd());
-        query.orderByDesc(FlightRecord::getDepartureTime);
         long page = dto.getPageNum() == null || dto.getPageNum() < 1 ? 1 : dto.getPageNum();
         long size = dto.getPageSize() == null || dto.getPageSize() < 1 ? 10 : Math.min(dto.getPageSize(), 100);
-        return mapper.selectPage(new Page<>(page, size), query);
+        return mapper.selectPageWithLocation(new Page<>(page, size), dto);
     }
 
     /** 按 ID 查询航班记录。 */
     public FlightRecord get(Long id) {
-        FlightRecord record = mapper.selectById(id);
+        FlightRecord record = mapper.selectRecordById(id);
         if (record == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "航班记录不存在");
         }
@@ -61,7 +55,9 @@ public class FlightRecordService {
         normalizeStopovers(record);
         record.setFlightId(null);
         mapper.insert(record);
-        return record;
+        mapper.updateAirportLocations(record.getFlightId(), record.getDepartureLongitude(), record.getDepartureLatitude(),
+                record.getArrivalLongitude(), record.getArrivalLatitude());
+        return mapper.selectRecordById(record.getFlightId());
     }
 
     /**
@@ -78,7 +74,9 @@ public class FlightRecordService {
         normalizeStopovers(record);
         record.setFlightId(id);
         mapper.updateById(record);
-        return mapper.selectById(id);
+        mapper.updateAirportLocations(id, record.getDepartureLongitude(), record.getDepartureLatitude(),
+                record.getArrivalLongitude(), record.getArrivalLatitude());
+        return mapper.selectRecordById(id);
     }
 
     /**
@@ -123,5 +121,15 @@ public class FlightRecordService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "航班号、起降机场和起飞时间不能为空");
         if (record.getArrivalTime() != null && record.getArrivalTime().isBefore(record.getDepartureTime()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "到达时间不能早于起飞时间");
+        validateCoordinate(record.getDepartureLongitude(), record.getDepartureLatitude(), "起飞机场");
+        validateCoordinate(record.getArrivalLongitude(), record.getArrivalLatitude(), "降落机场");
+    }
+
+    private static void validateCoordinate(BigDecimal longitude, BigDecimal latitude, String label) {
+        if ((longitude == null) != (latitude == null)
+                || (longitude != null && (longitude.compareTo(BigDecimal.valueOf(-180)) < 0 || longitude.compareTo(BigDecimal.valueOf(180)) > 0
+                || latitude.compareTo(BigDecimal.valueOf(-90)) < 0 || latitude.compareTo(BigDecimal.valueOf(90)) > 0))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + "坐标无效");
+        }
     }
 }

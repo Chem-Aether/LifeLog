@@ -3,7 +3,7 @@
     <div ref="mapContainer" class="map-canvas"></div>
     <div class="map-legend">
       <template v-if="visibleLayers.includes('foot')">
-        <span><i class="legend-swatch explored"></i>旅行地区</span>
+        <span><i class="legend-swatch explored"></i>已到访地区</span>
         <span><i class="legend-swatch transit-region"></i>途经地区</span>
         <span><i class="legend-swatch travel-place"></i>旅行地点</span>
       </template>
@@ -14,8 +14,6 @@
         <span><i class="legend-swatch trajectory-bike"></i>骑行</span>
         <span><i class="legend-swatch trajectory-drive"></i>驾车</span>
         <span><i class="legend-swatch trajectory-transit"></i>公共交通</span>
-        <span><i class="legend-swatch trajectory-train"></i>火车</span>
-        <span><i class="legend-swatch trajectory-plane"></i>飞机</span>
         <span><i class="legend-swatch trajectory-ship"></i>船舶</span>
         <span><i class="legend-swatch trajectory-other"></i>其他轨迹</span>
       </template>
@@ -28,14 +26,14 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { maplibregl } from '@/utils/maplibre.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { getFootprints, getTrajectories } from '@/modules/travel/apis/travel.js'
+import { getFootprints, getLitRegions, getMapTrajectories } from '@/modules/travel/apis/travel.js'
 import { enrichFootprintRegions, getAirportsByIcao, getRegionBoundaries } from '@/modules/travel/apis/sysResource.js'
 import { getAllFlights } from '@/modules/travel/apis/flightTickets.js'
 import { getAllTrains } from '@/modules/travel/apis/trainTickets.js'
 import { toFlightTrip, toTrainTrip } from '@/modules/travel/utils/tripView.js'
-import { getFootprintRegion } from '@/modules/travel/utils/footprintRegion.js'
 import { smoothTrajectoryGeometry } from '@/modules/travel/utils/trajectorySmoothing.js'
 import { loadFootprintIconSprite } from '@/modules/travel/utils/footprintIconSprite.js'
+import { TRAVEL_ROUTES_CHANGED_EVENT } from '@/modules/travel/utils/regionLighting.js'
 import { subwayMapLayers } from '@/modules/travel/utils/subwayMapLayers.js'
 import { useTravleStore } from '@/modules/travel/stores/TravelStore.js'
 import { footprintCategoryOptions, getFootprintCategoryIcon, loadFootprintCategories } from '@/modules/travel/stores/footprintCategories.js'
@@ -45,6 +43,7 @@ const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] }
 const FOOTPRINT_MIN_ZOOM = 5.5
 const FOOTPRINT_DETAIL_ZOOM = 9
 const TRAJECTORY_MIN_ZOOM = 8.5
+const COUNTRY_REGION_MAX_ZOOM = 2.75
 const props = defineProps({
   selectedYear: {
     type: [String, Number],
@@ -58,11 +57,15 @@ const mapContainer = ref(null)
 let map
 let popup
 let exploredRegions = EMPTY_COLLECTION
+let displayedRegionTier = null
 let flightFeatures = EMPTY_COLLECTION
 let trainFeatures = EMPTY_COLLECTION
 let flightRecords = []
 let trainRecords = []
 let footprintRecords = []
+let litRegionRecords = []
+let litRegionLoadPromise = null
+let litRegionRecordsLoaded = false
 let visibleFootprintRecords = []
 const loadedDataYears = { foot: null, flight: null, train: null }
 const pendingDataRequests = new Map()
@@ -286,7 +289,7 @@ function addPlaneIcon() {
 }
 
 function addTravelLayers() {
-  if (map.getSource('explored-cities')) return
+  if (map.getSource('lit-boundaries')) return
   if (!travelLayersPromise) travelLayersPromise = buildTravelLayers()
   return travelLayersPromise
 }
@@ -294,7 +297,7 @@ function addTravelLayers() {
 async function buildTravelLayers() {
   await ensureFootprintIcons()
   addPlaneIcon()
-  map.addSource('explored-cities', { type: 'geojson', data: exploredRegions })
+  map.addSource('lit-boundaries', { type: 'geojson', data: exploredRegions })
   map.addSource('travel-lines', { type: 'geojson', data: EMPTY_COLLECTION })
   map.addSource('trajectory-lines', { type: 'geojson', data: trajectoryFeatures })
   map.addSource('animated-planes', { type: 'geojson', data: EMPTY_COLLECTION })
@@ -306,8 +309,8 @@ async function buildTravelLayers() {
     clusterMaxZoom: FOOTPRINT_DETAIL_ZOOM - 1,
     clusterRadius: 40
   })
-  map.addLayer({ id: 'explored-fill', type: 'fill', source: 'explored-cities', paint: { 'fill-color': ['match', ['get', 'visitType'], 'transit', '#79c8ff', '#37e6a5'], 'fill-opacity': ['match', ['get', 'visitType'], 'transit', 0.28, 0.38] } })
-  map.addLayer({ id: 'explored-outline', type: 'line', source: 'explored-cities', paint: { 'line-color': ['match', ['get', 'visitType'], 'transit', '#a7dcff', '#7effcf'], 'line-width': 1.5, 'line-opacity': 0.9 } })
+  map.addLayer({ id: 'explored-fill', type: 'fill', source: 'lit-boundaries', paint: { 'fill-color': ['match', ['get', 'litType'], 'transit', '#f2d58a', '#37e6a5'], 'fill-opacity': 0.34 } })
+  map.addLayer({ id: 'explored-outline', type: 'line', source: 'lit-boundaries', paint: { 'line-color': ['match', ['get', 'litType'], 'transit', '#fff0b8', '#7effcf'], 'line-width': 1.6, 'line-opacity': 0.95 } })
   map.addLayer({ id: 'flight-route-glow', type: 'line', source: 'travel-lines', filter: ['==', ['get', 'kind'], 'flight'], paint: { 'line-color': '#ffbd59', 'line-width': 7, 'line-opacity': 0.18, 'line-blur': 4 } })
   map.addLayer({ id: 'travel-routes', type: 'line', source: 'travel-lines', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': ['match', ['get', 'kind'], 'flight', '#ffbd59', '#59d8ff'], 'line-width': 2.4, 'line-opacity': 0.92, 'line-dasharray': [2, 1.2] } })
   const trajectoryColor = ['match', ['get', 'activityType'], 'walk', '#ff4385', 'bike', '#ffe34f', 'drive', '#36c5ff', 'transit', '#d58cff', 'train', '#ff765e', 'plane', '#a9b8ff', 'ship', '#35eaff', '#f0f7ff']
@@ -455,7 +458,7 @@ async function refreshTrajectoryRoutes() {
   }
   trajectoryRequestTimer = setTimeout(async () => {
     try {
-      const response = await getTrajectories(query)
+      const response = await getMapTrajectories(query)
       if (requestId !== trajectoryRequestId || !visibleLayers.value.includes('trajectory')) return
       const features = (response?.data || []).flatMap(record => {
         try {
@@ -630,13 +633,15 @@ function loadLayerData(layer, year) {
       if (String(props.selectedYear) !== year) return
     } else if (layer === 'flight') {
       const flights = await getAllFlights(year)
-      const airportCodes = [...new Set(flights.flatMap(item => [item.departureIcao, item.arrivalIcao])
-        .filter(Boolean).map(code => String(code).trim().toUpperCase()))]
+      const missingCoordinateCodes = [...new Set(flights.flatMap(item => [
+        item.departureLongitude == null || item.departureLatitude == null ? item.departureIcao : null,
+        item.arrivalLongitude == null || item.arrivalLatitude == null ? item.arrivalIcao : null
+      ]).filter(Boolean).map(code => String(code).trim().toUpperCase()))]
       let airports = {}
-      if (airportCodes.length) {
+      if (missingCoordinateCodes.length) {
         try {
-          const airportResponse = await getAirportsByIcao(airportCodes)
-          airports = Object.fromEntries((airportResponse?.data || []).map(airport => [
+          const response = await getAirportsByIcao(missingCoordinateCodes)
+          airports = Object.fromEntries((response?.data || []).map(airport => [
             String(airport.icao || '').trim().toUpperCase(), airport
           ]))
         } catch {
@@ -672,6 +677,42 @@ function getPlaceKey(item) {
   return `${item.placeName || ''}:${item.longitude || ''}:${item.latitude || ''}`
 }
 
+const CITY_NODE_TYPES = new Set(['直辖市', '特别行政区', '地级市', '地级行政区', '地区', '自治州', '盟'])
+
+function getCityNode(path) {
+  const nodes = (Array.isArray(path) ? path : []).filter(node => Number(node.level) > 0)
+  return nodes.find(node => ['直辖市', '特别行政区'].includes(node.type))
+    || nodes.find(node => CITY_NODE_TYPES.has(node.type))
+    || nodes.find(node => Number(node.level) === 2)
+    || nodes.at(-1)
+}
+
+function getRegionDisplayTier(zoom = map?.getZoom() ?? 4) {
+  if (zoom <= COUNTRY_REGION_MAX_ZOOM) return 'country'
+  return 'city'
+}
+
+function getDisplayRegionNode(path, tier) {
+  const nodes = (Array.isArray(path) ? path : []).filter(node => Number(node.level) >= 0)
+  if (tier === 'country') {
+    return nodes.find(node => Number(node.level) === 0 || node.type === 'country')
+  }
+  return getCityNode(nodes)
+}
+
+function aggregateRegionTypes(records, tier) {
+  const regionTypes = new Map()
+  for (const record of records) {
+    const node = getDisplayRegionNode(record.path, tier)
+    if (!node?.id) continue
+    const id = String(node.id)
+    if (record.type === 'visited' || !regionTypes.has(id)) {
+      regionTypes.set(id, record.type === 'visited' ? 'visited' : 'transit')
+    }
+  }
+  return regionTypes
+}
+
 async function updateTravelDataByYear() {
   const updateId = ++footprintUpdateId
   const year = String(props.selectedYear)
@@ -682,27 +723,25 @@ async function updateTravelDataByYear() {
   flightFeatures = lineCollection(filterByYear(flightRecords, getTicketTime), 'flight')
   trainFeatures = lineCollection(filterByYear(trainRecords, getTicketTime), 'train')
 
-  const travelCityIds = new Set(visibleFootprintRecords.filter(item => item.visitType !== 'transit')
-    .map(item => getFootprintRegion(item).cityRegionId).filter(Boolean))
-  const transitCityIds = new Set(visibleFootprintRecords.filter(item => item.visitType === 'transit')
-    .map(item => getFootprintRegion(item).cityRegionId).filter(Boolean))
-  const cityIds = [...new Set([...travelCityIds, ...transitCityIds])]
+  if (showFootprints) await ensureLitRegions()
+  const litYearRecords = litRegionRecords.filter(item => year === 'all' || regionRecordYear(item) === year)
+  const cityTypesById = aggregateRegionTypes(litYearRecords, 'city')
+  const regionTier = getRegionDisplayTier()
+  const regionTypesById = aggregateRegionTypes(litYearRecords, regionTier)
+  const regionIds = [...regionTypesById.keys()]
   let nextRegions = EMPTY_COLLECTION
-  if (cityIds.length) {
+  if (regionIds.length) {
     try {
-      const boundaryData = await getRegionBoundaries(cityIds)
+      const boundaryData = await getRegionBoundaries(regionIds)
       if (updateId !== footprintUpdateId) return
       const featuresById = new Map((boundaryData.features || []).map(feature => [
         String(feature.properties?.id || feature.id || ''), feature
       ]))
       nextRegions = {
         type: 'FeatureCollection',
-        features: cityIds.map(id => featuresById.get(String(id))).filter(Boolean).map(feature => ({
+        features: regionIds.map(id => featuresById.get(String(id))).filter(Boolean).map(feature => ({
           ...feature,
-          properties: {
-            ...feature.properties,
-            visitType: travelCityIds.has(String(feature.properties?.id || feature.id || '')) ? 'travel' : 'transit'
-          }
+          properties: { ...feature.properties, litType: regionTypesById.get(String(feature.properties?.id || feature.id || '')) || 'visited' }
         }))
       }
     } catch {
@@ -712,25 +751,67 @@ async function updateTravelDataByYear() {
   if (updateId !== footprintUpdateId) return
 
   exploredRegions = nextRegions
+  displayedRegionTier = regionTier
   footprintFeatures = {
     type: 'FeatureCollection',
-    features: visibleFootprintRecords.filter(item => item.visitType !== 'transit' && validCoordinates(item)).map(item => ({
+    features: visibleFootprintRecords.filter(validCoordinates).map(item => ({
       type: 'Feature',
-      properties: { footprintId: item.footprintId, visitType: 'travel', iconKey: getFootprintCategoryIcon(item.locationType).icon },
+      properties: { footprintId: item.footprintId, iconKey: getFootprintCategoryIcon(item.locationType).icon },
       geometry: { type: 'Point', coordinates: [Number(item.longitude), Number(item.latitude)] }
     }))
   }
   emit('footprint-summary', {
-    cities: travelCityIds.size,
-    transitCities: [...transitCityIds].filter(id => !travelCityIds.has(id)).length,
-    places: new Set(visibleFootprintRecords.filter(item => item.visitType !== 'transit').map(getPlaceKey)).size
+    cities: cityTypesById.size,
+    places: new Set(visibleFootprintRecords.map(getPlaceKey)).size
   })
   map?.getSource('footprint-points')?.setData(footprintFeatures)
-  map?.getSource('explored-cities')?.setData(exploredRegions)
+  map?.getSource('lit-boundaries')?.setData(exploredRegions)
   updateMode()
 }
 
+function refreshRegionDisplayLevel() {
+  if (!map || getRegionDisplayTier() === displayedRegionTier) return
+  updateTravelDataByYear()
+}
+
+async function ensureLitRegions() {
+  if (!litRegionRecordsLoaded && !litRegionLoadPromise) {
+    litRegionLoadPromise = getLitRegions()
+      .then(response => {
+        litRegionRecords = response?.data || []
+        litRegionRecordsLoaded = true
+      })
+      .finally(() => { litRegionLoadPromise = null })
+  }
+  if (litRegionLoadPromise) {
+    try {
+      await litRegionLoadPromise
+    } catch (error) {
+      console.warn('点亮地区加载失败', error)
+      return
+    }
+  }
+}
+
+function regionRecordYear(record) {
+  const value = record?.time
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Shanghai' }).format(date)
+}
+
+async function refreshLitRegions() {
+  litRegionRecordsLoaded = false
+  litRegionLoadPromise = null
+  await ensureLitRegions()
+  await updateTravelDataByYear()
+}
+
+const handleTravelRoutesChanged = () => { refreshLitRegions() }
+
 onMounted(async () => {
+  window.addEventListener(TRAVEL_ROUTES_CHANGED_EVENT, handleTravelRoutesChanged)
   try {
     await loadFootprintCategories()
   } catch (error) {
@@ -750,6 +831,7 @@ onMounted(async () => {
   map.on('error', event => console.error('[MapLibre]', event.error))
   map.on('load', addTravelLayers)
   map.on('moveend', refreshTrajectoryRoutes)
+  map.on('zoomend', refreshRegionDisplayLevel)
   await loadTravelData()
   if (map.loaded()) addTravelLayers()
   popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true })
@@ -787,11 +869,7 @@ onMounted(async () => {
       return
     }
     const title = feature.properties.title || feature.properties.name || '已探索地区'
-    const detailText = feature.properties.visitType === 'transit'
-      ? '途经城市'
-      : feature.properties.visitType === 'travel'
-        ? '旅行地区'
-        : feature.properties.number || feature.properties.detail || ''
+    const detailText = feature.properties.number || feature.properties.detail || ''
     const detail = detailText ? `<br>${detailText}` : ''
     popup.setLngLat(event.lngLat).setHTML(`<strong>${title}</strong>${detail}`).addTo(map)
   })
@@ -809,6 +887,7 @@ watch(visibleLayers, () => {
 watch(() => props.selectedYear, () => { loadTravelData(); refreshTrajectoryRoutes() })
 
 onBeforeUnmount(() => {
+  window.removeEventListener(TRAVEL_ROUTES_CHANGED_EVENT, handleTravelRoutesChanged)
   stopPlaneAnimation()
   stopTrainAnimation()
   clearTimeout(trajectoryRequestTimer)
@@ -885,9 +964,9 @@ onBeforeUnmount(() => {
 .legend-swatch.trajectory-ship { background: #35eaff; }
 .legend-swatch.trajectory-other { background: #f0f7ff; }
 
-.legend-swatch.transit-region { height: 9px; background: #79c8ff; }
 .legend-swatch.travel-place { width: 9px; height: 9px; border: 2px solid #53e2b4; border-radius: 50%; background: #12372f; }
 .legend-swatch.explored { height: 9px; }
+.legend-swatch.transit-region { height: 9px; background: #f2d58a; }
 
 @media (max-width: 900px) {
   .map-legend { right: 10px; bottom: 132px; width: min(320px, calc(100vw - 20px)); max-height: calc(100vh - 260px); }

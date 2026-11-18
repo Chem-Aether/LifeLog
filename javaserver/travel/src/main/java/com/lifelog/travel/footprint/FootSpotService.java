@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lifelog.common.storage.MediaObjectPath;
+import com.lifelog.travel.region.LitRegionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,10 +21,12 @@ import java.util.Objects;
 @Service
 public class FootSpotService {
     private final FootSpotMapper mapper;
+    private final LitRegionService litRegionService;
     private final ObjectMapper objectMapper;
 
-    public FootSpotService(FootSpotMapper mapper, ObjectMapper objectMapper) {
+    public FootSpotService(FootSpotMapper mapper, LitRegionService litRegionService, ObjectMapper objectMapper) {
         this.mapper = mapper;
+        this.litRegionService = litRegionService;
         this.objectMapper = objectMapper;
     }
 
@@ -37,20 +40,18 @@ public class FootSpotService {
         if (page != null && (page < 1 || pageSize < 1 || pageSize > 100)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分页参数无效");
         }
-        validateVisitType(query.getVisitType());
-        String type = type(query.getVisitType());
         String locationType = nullable(query.getLocationType());
         String keyword = like(query.getKeyword());
         String regionKeyword = like(query.getRegionKeyword());
         long total;
         List<FootSpot> records;
         if (page == null) {
-            records = mapper.searchRecords(type, locationType, keyword, query.getYear(), regionKeyword,
+            records = mapper.searchRecords(locationType, keyword, query.getYear(), regionKeyword,
                     sortColumn(query.getSortBy()), normalizeSortOrder(query.getSortOrder()));
             total = records.size();
         } else {
-            total = mapper.countRecords(type, locationType, keyword, regionKeyword, query.getYear());
-            records = mapper.selectPage(type, locationType, keyword, query.getYear(), regionKeyword,
+            total = mapper.countRecords(locationType, keyword, regionKeyword, query.getYear());
+            records = mapper.selectPage(locationType, keyword, query.getYear(), regionKeyword,
                     sortColumn(query.getSortBy()), normalizeSortOrder(query.getSortOrder()), pageSize, (page - 1L) * pageSize);
         }
         records.forEach(this::hydrate);
@@ -68,18 +69,18 @@ public class FootSpotService {
         return hydrate(spot);
     }
 
-    private String type(String value) { return StringUtils.hasText(value) ? value : null; }
+    /** 导出时批量加载足迹媒体明细。 */
+    public List<FootSpot> listForExport(Integer year) {
+        List<FootSpot> records = mapper.selectRecords(year);
+        records.forEach(this::hydrate);
+        return records;
+    }
+
     private String nullable(String value) { return StringUtils.hasText(value) ? value : null; }
     private String like(String value) { return StringUtils.hasText(value) ? "%" + value.trim() + "%" : null; }
 
-    private void validateVisitType(String visitType) {
-        if (StringUtils.hasText(visitType) && !List.of("travel", "transit").contains(visitType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "记录性质无效");
-        }
-    }
-
     private String sortColumn(String sortBy) {
-        return sortBy != null && List.of("placeName", "visitType", "visitDate", "locationType").contains(sortBy)
+        return sortBy != null && List.of("placeName", "visitDate", "locationType").contains(sortBy)
                 ? sortBy : "visitDate";
     }
 
@@ -99,6 +100,7 @@ public class FootSpotService {
         }
         mapper.insert(spot);
         mapper.updateLocation(spot.getFootprintId(), spot.getLongitude(), spot.getLatitude());
+        litRegionService.markVisited(spot.getFootprintId(), spot.getRegionPath(), spot.getVisitDate());
         return findById(spot.getFootprintId());
     }
 
@@ -120,6 +122,7 @@ public class FootSpotService {
         } else if (spot.getRegionPath() == null) spot.setRegionPath(List.of());
         mapper.updateById(spot);
         mapper.updateLocation(id, spot.getLongitude(), spot.getLatitude());
+        litRegionService.markVisited(id, spot.getRegionPath(), spot.getVisitDate());
         return findById(id);
     }
 
@@ -137,9 +140,6 @@ public class FootSpotService {
     private void validate(FootSpot spot) {
         if (spot == null || !StringUtils.hasText(spot.getPlaceName())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "地点名称不能为空");
-        }
-        if (!"travel".equals(spot.getVisitType()) && !"transit".equals(spot.getVisitType())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "记录性质必须是 travel 或 transit");
         }
         boolean longitude = spot.getLongitude() != null;
         boolean latitude = spot.getLatitude() != null;

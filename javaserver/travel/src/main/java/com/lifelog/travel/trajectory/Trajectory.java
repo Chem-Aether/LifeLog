@@ -9,7 +9,7 @@ import lombok.Data;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** 一次 GPS 轨迹记录及其展示摘要。 */
+/** 统一保存普通轨迹与铁路线路几何及其摘要。 */
 @Data
 @TableName("trajectory")
 public class Trajectory {
@@ -29,4 +29,6 @@ public class Trajectory {
     private String routeGeoJson;
     @TableField(exist = false)
     private List<TrajectoryPoint> points;
+    @TableField(exist = false)
+    private List<List<java.util.Map<String, Object>>> regionPaths;
 }

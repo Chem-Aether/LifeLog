@@ -20,7 +20,7 @@ public interface FootSpotMapper extends BaseMapper<FootSpot> {
     @Results(id = "FootSpotResultMap", value = {
             @Result(property = "regionPath", column = "region_path", typeHandler = JsonbRegionPathTypeHandler.class)
     })
-    @Select("SELECT footprint_id, place_name, visit_type, visit_date, region_id, region_path, location_type, note, media_urls::text AS \"mediaUrlsJson\", " +
+    @Select("SELECT footprint_id, place_name, visit_date, region_id, region_path, location_type, note, media_urls::text AS \"mediaUrlsJson\", " +
             "ST_X(location) AS longitude, ST_Y(location) AS latitude FROM footprint WHERE footprint_id = #{id}")
     FootSpot selectRecordById(@Param("id") Long id);
 
@@ -32,7 +32,7 @@ public interface FootSpotMapper extends BaseMapper<FootSpot> {
 
     /** 导出场景查询足迹记录，可按到访年份筛选。 */
     @ResultMap("FootSpotResultMap")
-    @Select({"<script>", "SELECT footprint_id, place_name, visit_type, visit_date, region_id, region_path, location_type, note, media_urls::text AS \"mediaUrlsJson\",",
+    @Select({"<script>", "SELECT footprint_id, place_name, visit_date, region_id, region_path, location_type, note, media_urls::text AS \"mediaUrlsJson\",",
             "ST_X(location) AS longitude, ST_Y(location) AS latitude FROM footprint",
             "<if test='year != null'>WHERE visit_date &gt;= make_date(#{year},1,1) AND visit_date &lt; make_date(#{year}+1,1,1)</if>",
             "ORDER BY visit_date DESC NULLS LAST", "</script>"})
@@ -41,7 +41,7 @@ public interface FootSpotMapper extends BaseMapper<FootSpot> {
     /** 分页查询足迹记录。 */
     @ResultMap("FootSpotResultMap")
     @SelectProvider(type = Sql.class, method = "selectPage")
-    List<FootSpot> selectPage(@Param("visitType") String visitType, @Param("locationType") String locationType,
+    List<FootSpot> selectPage(@Param("locationType") String locationType,
                               @Param("keyword") String keyword,
                               @Param("year") Integer year,
                               @Param("regionKeyword") String regionKeyword,
@@ -51,7 +51,7 @@ public interface FootSpotMapper extends BaseMapper<FootSpot> {
     /** 不分页查询足迹记录，用于行政区筛选等场景。 */
     @ResultMap("FootSpotResultMap")
     @SelectProvider(type = Sql.class, method = "searchRecords")
-    List<FootSpot> searchRecords(@Param("visitType") String visitType, @Param("locationType") String locationType,
+    List<FootSpot> searchRecords(@Param("locationType") String locationType,
                                  @Param("keyword") String keyword,
                                  @Param("year") Integer year,
                                  @Param("regionKeyword") String regionKeyword,
@@ -59,7 +59,7 @@ public interface FootSpotMapper extends BaseMapper<FootSpot> {
 
     /** 统计符合条件的足迹记录数。 */
     @SelectProvider(type = Sql.class, method = "countRecords")
-    long countRecords(@Param("visitType") String visitType, @Param("locationType") String locationType,
+    long countRecords(@Param("locationType") String locationType,
                       @Param("keyword") String keyword,
                       @Param("regionKeyword") String regionKeyword,
                       @Param("year") Integer year);
@@ -68,7 +68,6 @@ public interface FootSpotMapper extends BaseMapper<FootSpot> {
         /** 根据筛选参数构造足迹查询条件。 */
         private static StringBuilder where(Map<String, Object> params) {
             StringBuilder sql = new StringBuilder(" FROM footprint WHERE 1=1");
-            if (params.get("visitType") != null) sql.append(" AND visit_type=#{visitType}");
             if (params.get("locationType") != null) sql.append(" AND location_type=#{locationType}");
             if (params.get("keyword") != null) sql.append(" AND place_name ILIKE #{keyword}");
             if (params.get("regionKeyword") != null) {
@@ -79,7 +78,7 @@ public interface FootSpotMapper extends BaseMapper<FootSpot> {
         }
 
         private static String selectColumns() {
-            return "SELECT footprint_id, place_name, visit_type, visit_date, region_id, region_path, location_type, note, media_urls::text AS \"mediaUrlsJson\", ST_X(location) AS longitude, ST_Y(location) AS latitude";
+            return "SELECT footprint_id, place_name, visit_date, region_id, region_path, location_type, note, media_urls::text AS \"mediaUrlsJson\", ST_X(location) AS longitude, ST_Y(location) AS latitude";
         }
 
         /** 生成分页足迹查询 SQL。 */
@@ -109,7 +108,6 @@ public interface FootSpotMapper extends BaseMapper<FootSpot> {
         private static String sortColumn(Object value) {
             return switch (String.valueOf(value)) {
                 case "placeName" -> "place_name";
-                case "visitType" -> "visit_type";
                 case "locationType" -> "location_type";
                 default -> "visit_date";
             };

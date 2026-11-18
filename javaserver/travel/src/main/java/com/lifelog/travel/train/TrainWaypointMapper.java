@@ -13,14 +13,14 @@ import java.util.List;
 @Mapper
 public interface TrainWaypointMapper extends BaseMapper<TrainWaypoint> {
     /** 按行程 ID 和站序查询途经站。 */
-    @Select("SELECT waypoint_id, train_id, sequence, station_name, arrival_time, departure_time, " +
+    @Select("SELECT waypoint_id, train_id, sequence, station_name, " +
             "ST_X(location) AS longitude, ST_Y(location) AS latitude FROM train_waypoint " +
             "WHERE train_id = #{trainId} ORDER BY sequence")
     List<TrainWaypoint> selectByTrainId(@Param("trainId") Long trainId);
 
     /** 按多个行程 ID 批量查询途经站并按行程和站序排列。 */
     @Select({"<script>",
-            "SELECT waypoint_id, train_id, sequence, station_name, arrival_time, departure_time,",
+            "SELECT waypoint_id, train_id, sequence, station_name,",
             "ST_X(location) AS longitude, ST_Y(location) AS latitude FROM train_waypoint",
             "WHERE train_id IN",
             "<foreach collection='trainIds' item='trainId' open='(' separator=',' close=')'>#{trainId}</foreach>",
@@ -29,13 +29,13 @@ public interface TrainWaypointMapper extends BaseMapper<TrainWaypoint> {
     List<TrainWaypoint> selectByTrainIds(@Param("trainIds") List<Long> trainIds);
 
     /** 查询全部列车途经站并按行程和站序排列。 */
-    @Select("SELECT waypoint_id, train_id, sequence, station_name, arrival_time, departure_time, " +
+    @Select("SELECT waypoint_id, train_id, sequence, station_name, " +
             "ST_X(location) AS longitude, ST_Y(location) AS latitude FROM train_waypoint ORDER BY train_id, sequence")
     List<TrainWaypoint> selectAllRecords();
 
     /** 插入途经站及其空间坐标。 */
-    @Insert("INSERT INTO train_waypoint (train_id, sequence, station_name, arrival_time, departure_time, location) " +
-            "VALUES (#{trainId}, #{sequence}, #{stationName}, #{arrivalTime}, #{departureTime}, " +
+    @Insert("INSERT INTO train_waypoint (train_id, sequence, station_name, location) " +
+            "VALUES (#{trainId}, #{sequence}, #{stationName}, " +
             "CASE WHEN #{longitude} IS NULL OR #{latitude} IS NULL THEN NULL " +
             "ELSE ST_SetSRID(ST_MakePoint(#{longitude}, #{latitude}),4326) END)")
     int insertRecord(TrainWaypoint waypoint);

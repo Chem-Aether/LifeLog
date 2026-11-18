@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -15,6 +17,16 @@ class IdsRequest(BaseModel):
 
 class RegionIdsRequest(BaseModel):
     ids: list[str] = Field(default_factory=list, max_length=500, description="需要查询祖先路径的行政区节点 ID，最多 500 项")
+
+
+class RouteInput(BaseModel):
+    id: str = Field(min_length=1, max_length=120)
+    time: datetime | None = None
+    geometry: dict
+
+
+class RouteIntersectionsRequest(BaseModel):
+    routes: list[RouteInput] = Field(default_factory=list, max_length=50)
 
 
 class PointsRequest(BaseModel):

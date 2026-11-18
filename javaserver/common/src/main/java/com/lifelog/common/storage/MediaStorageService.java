@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+/** 负责媒体文件校验、上传和删除，并返回相对存储路径。 */
 @Service
 @ConditionalOnProperty(prefix = "media.storage", name = "endpoint")
 public class MediaStorageService {

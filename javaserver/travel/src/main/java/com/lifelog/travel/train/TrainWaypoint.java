@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
 /** 映射列车线路中的途经站点。 */
 @Data
@@ -28,8 +27,4 @@ public class TrainWaypoint {
     /** 站点纬度。 */
     @TableField(exist = false)
     private BigDecimal latitude;
-    /** 到站时间。 */
-    private LocalDateTime arrivalTime;
-    /** 发车时间。 */
-    private LocalDateTime departureTime;
 }

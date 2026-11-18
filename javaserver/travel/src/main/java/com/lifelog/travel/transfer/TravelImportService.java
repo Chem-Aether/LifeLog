@@ -126,7 +126,6 @@ public class TravelImportService {
     private FootSpot readFootprint(List<String> row, Map<String, Integer> columns) throws IOException {
         FootSpot spot = new FootSpot();
         spot.setPlaceName(csvText(row, columns, "地点名称"));
-        spot.setVisitType(csvText(row, columns, "记录性质"));
         spot.setVisitDate(csvDate(row, columns, "到访日期"));
         spot.setLongitude(csvDecimal(row, columns, "经度"));
         spot.setLatitude(csvDecimal(row, columns, "纬度"));
@@ -208,10 +207,12 @@ public class TravelImportService {
         FlightRecord record = new FlightRecord();
         record.setFlightNo(text(row, h, "航班号", formatter)); record.setAirline(text(row, h, "航空公司", formatter));
         record.setAircraftType(text(row, h, "机型", formatter)); record.setAircraftRegistration(text(row, h, "飞机注册号", formatter));
-        record.setDepartureIcao(text(row, h, "出发机场ICAO", formatter)); record.setDepartureAirportName(text(row, h, "出发机场", formatter));
+        record.setDepartureIcao(text(row, h, "出发机场ICAO", formatter)); record.setDepartureIata(text(row, h, "出发机场IATA", formatter)); record.setDepartureAirportName(text(row, h, "出发机场", formatter));
+        record.setDepartureLongitude(decimal(row, h, "出发机场经度", formatter)); record.setDepartureLatitude(decimal(row, h, "出发机场纬度", formatter));
         record.setDepartureTerminal(text(row, h, "出发航站楼", formatter)); record.setBoardingMethod(text(row, h, "登机方式", formatter));
         record.setDepartureTime(dateTime(row, h, "起飞时间", formatter));
-        record.setArrivalIcao(text(row, h, "到达机场ICAO", formatter)); record.setArrivalAirportName(text(row, h, "到达机场", formatter));
+        record.setArrivalIcao(text(row, h, "到达机场ICAO", formatter)); record.setArrivalIata(text(row, h, "到达机场IATA", formatter)); record.setArrivalAirportName(text(row, h, "到达机场", formatter));
+        record.setArrivalLongitude(decimal(row, h, "到达机场经度", formatter)); record.setArrivalLatitude(decimal(row, h, "到达机场纬度", formatter));
         record.setArrivalTerminal(text(row, h, "到达航站楼", formatter)); record.setDeboardingMethod(text(row, h, "下机方式", formatter));
         record.setArrivalTime(dateTime(row, h, "到达时间", formatter)); record.setSeatNo(text(row, h, "座位号", formatter));
         record.setCabinClass(text(row, h, "舱位类型", formatter));
@@ -253,7 +254,7 @@ public class TravelImportService {
     /** 将 Excel 行转换为足迹记录。 */
     private FootSpot readFootprint(Row row, Map<String, Integer> h, DataFormatter formatter) {
         FootSpot spot = new FootSpot();
-        spot.setPlaceName(text(row, h, "地点名称", formatter)); spot.setVisitType(text(row, h, "记录性质", formatter));
+        spot.setPlaceName(text(row, h, "地点名称", formatter));
         spot.setVisitDate(date(row, h, "到访日期", formatter)); spot.setLongitude(decimal(row, h, "经度", formatter));
         spot.setLatitude(decimal(row, h, "纬度", formatter)); spot.setRegionId(text(row, h, "行政区ID", formatter));
         String regionPath = text(row, h, "行政区路径JSON", formatter);

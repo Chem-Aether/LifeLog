@@ -9,6 +9,7 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
+/** 通过认证服务校验会话，并取得当前用户角色。 */
 @Component
 @RequiredArgsConstructor
 public class SessionAuthClient {

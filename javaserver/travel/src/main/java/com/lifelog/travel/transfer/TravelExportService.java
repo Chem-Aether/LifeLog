@@ -3,7 +3,7 @@ package com.lifelog.travel.transfer;
 import com.lifelog.travel.flight.FlightRecord;
 import com.lifelog.travel.flight.FlightRecordMapper;
 import com.lifelog.travel.footprint.FootSpot;
-import com.lifelog.travel.footprint.FootSpotMapper;
+import com.lifelog.travel.footprint.FootSpotService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.poi.ss.usermodel.*;
@@ -18,11 +18,11 @@ import java.util.*;
 @Service
 public class TravelExportService {
     private final FlightRecordMapper flights;
-    private final FootSpotMapper footprints;
+    private final FootSpotService footprints;
     private final ObjectMapper objectMapper;
 
     /** 创建旅行数据导出服务。 */
-    public TravelExportService(FlightRecordMapper flights, FootSpotMapper footprints, ObjectMapper objectMapper) {
+    public TravelExportService(FlightRecordMapper flights, FootSpotService footprints, ObjectMapper objectMapper) {
         this.flights = flights;
         this.footprints = footprints;
         this.objectMapper = objectMapper;
@@ -44,11 +44,11 @@ public class TravelExportService {
             headerStyle.setFillForegroundColor(IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex());
             headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             if ("flight".equals(type)) {
-                List<? extends List<?>> rows = template ? List.of() : flights.selectList(null).stream().map(this::flightRow).toList();
-                writeSheet(workbook, "机票", List.of("记录ID", "航班号", "航空公司", "机型", "飞机注册号", "出发机场ICAO", "出发机场", "出发航站楼", "登机方式", "起飞时间", "到达机场ICAO", "到达机场", "到达航站楼", "下机方式", "到达时间", "经停机场JSON", "座位号", "舱位类型", "里程KM", "备注"), rows, headerStyle);
+                List<? extends List<?>> rows = template ? List.of() : flights.selectRecords(null).stream().map(this::flightRow).toList();
+                writeSheet(workbook, "机票", List.of("记录ID", "航班号", "航空公司", "机型", "飞机注册号", "出发机场ICAO", "出发机场IATA", "出发机场", "出发机场经度", "出发机场纬度", "出发航站楼", "登机方式", "起飞时间", "到达机场ICAO", "到达机场IATA", "到达机场", "到达机场经度", "到达机场纬度", "到达航站楼", "下机方式", "到达时间", "经停机场JSON", "座位号", "舱位类型", "里程KM", "备注"), rows, headerStyle);
             } else {
-                List<? extends List<?>> rows = template ? List.of() : footprints.selectRecords(null).stream().map(this::footprintRow).toList();
-                writeSheet(workbook, "足迹", List.of("记录ID", "地点名称", "记录性质", "到访日期", "经度", "纬度", "行政区ID", "行政区路径JSON", "地点类型", "旅行心得", "媒体URL列表JSON"), rows, headerStyle);
+                List<? extends List<?>> rows = template ? List.of() : footprints.listForExport(null).stream().map(this::footprintRow).toList();
+                writeSheet(workbook, "足迹", List.of("记录ID", "地点名称", "到访日期", "经度", "纬度", "行政区ID", "行政区路径JSON", "地点类型", "旅行心得", "媒体URL列表JSON"), rows, headerStyle);
             }
             workbook.write(output);
             return output.toByteArray();
@@ -58,8 +58,8 @@ public class TravelExportService {
     /** 将航班记录转换为 Excel 行数据。 */
     private List<?> flightRow(FlightRecord row) {
         return Arrays.asList(row.getFlightId(), row.getFlightNo(), row.getAirline(), row.getAircraftType(), row.getAircraftRegistration(),
-                row.getDepartureIcao(), row.getDepartureAirportName(), row.getDepartureTerminal(), row.getBoardingMethod(), row.getDepartureTime(),
-                row.getArrivalIcao(), row.getArrivalAirportName(), row.getArrivalTerminal(), row.getDeboardingMethod(), row.getArrivalTime(),
+                row.getDepartureIcao(), row.getDepartureIata(), row.getDepartureAirportName(), row.getDepartureLongitude(), row.getDepartureLatitude(), row.getDepartureTerminal(), row.getBoardingMethod(), row.getDepartureTime(),
+                row.getArrivalIcao(), row.getArrivalIata(), row.getArrivalAirportName(), row.getArrivalLongitude(), row.getArrivalLatitude(), row.getArrivalTerminal(), row.getDeboardingMethod(), row.getArrivalTime(),
                 stopoversJson(row.getStopovers()), row.getSeatNo(), row.getCabinClass(), row.getDistanceKm(), row.getNote());
     }
 
@@ -74,8 +74,9 @@ public class TravelExportService {
     /** 将足迹记录转换为 Excel 行数据。 */
     private List<?> footprintRow(FootSpot row) {
         try {
-            return Arrays.asList(row.getFootprintId(), row.getPlaceName(), row.getVisitType(), row.getVisitDate(), row.getLongitude(),
-                    row.getLatitude(), row.getRegionId(), objectMapper.writeValueAsString(row.getRegionPath()), row.getLocationType(), row.getNote(), row.getMediaUrlsJson());
+            return Arrays.asList(row.getFootprintId(), row.getPlaceName(), row.getVisitDate(), row.getLongitude(),
+                    row.getLatitude(), row.getRegionId(), objectMapper.writeValueAsString(row.getRegionPath()), row.getLocationType(), row.getNote(),
+                    objectMapper.writeValueAsString(row.getMediaUrls() == null ? List.of() : row.getMediaUrls()));
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("行政区路径无法导出", exception);
         }

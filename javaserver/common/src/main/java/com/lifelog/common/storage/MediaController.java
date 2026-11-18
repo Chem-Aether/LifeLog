@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+/** 提供媒体文件上传和删除接口。 */
 @RestController
 @ConditionalOnProperty(prefix = "media.storage", name = "endpoint")
 public class MediaController {

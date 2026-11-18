@@ -182,8 +182,8 @@ async function openPreview() {
   ticketNumber.value = randomDigits(13)
   identificationCode.value = randomDigits(18)
   const [departureIata, arrivalIata] = await Promise.all([
-    findIata(props.record.departureIcao, props.record.departureAirportName),
-    findIata(props.record.arrivalIcao, props.record.arrivalAirportName),
+    props.record.departureIata || findIata(props.record.departureIcao, props.record.departureAirportName),
+    props.record.arrivalIata || findIata(props.record.arrivalIcao, props.record.arrivalAirportName),
   ])
   airportIata.value = { departure: departureIata, arrival: arrivalIata }
   await refreshPreview()

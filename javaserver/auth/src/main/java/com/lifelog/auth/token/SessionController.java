@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/** 提供供业务服务调用的内部会话验证接口。 */
 @RestController
 @RequestMapping("/internal/session")
 @RequiredArgsConstructor

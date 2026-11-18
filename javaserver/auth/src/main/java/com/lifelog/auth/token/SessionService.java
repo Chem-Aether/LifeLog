@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+/** 管理可撤销登录会话及内部会话校验。 */
 @Service
 @RequiredArgsConstructor
 public class SessionService implements ApplicationRunner {

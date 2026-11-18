@@ -25,9 +25,7 @@
       </div>
       <div class="place-title">
         <div><h3>{{ place.placeName || '未命名地点' }}</h3><p>{{ regionName }}</p></div>
-        <el-tag :type="place.visitType === 'transit' ? 'warning' : 'success'" effect="dark">
-          {{ place.visitType === 'transit' ? '途经地' : '旅行地' }}
-        </el-tag>
+        <el-tag type="success" effect="dark">足迹地点</el-tag>
       </div>
       <el-descriptions :column="1" border class="place-fields">
         <el-descriptions-item label="地点类型"><span class="category-detail"><FootprintCategoryIcon :icon="categoryIcon.icon" :alt="categoryLabel" />{{ categoryLabel }}</span></el-descriptions-item>

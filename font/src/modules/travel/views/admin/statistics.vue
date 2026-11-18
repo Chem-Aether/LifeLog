@@ -172,7 +172,7 @@ const flightSummary = computed(() => summarizeFlights(activeTickets.value
 const trainSummary = computed(() => summarizeTrains(activeTickets.value
   .filter(ticket => ticket.ticketType === 'train').map(ticket => ticket.record)))
 const activeFootprints = computed(() => {
-  const records = footprints.value.filter(item => item.visitType !== 'transit')
+  const records = footprints.value
   return selectedYear.value === 'all' ? records : records.filter(item => String(item.visitDate || '').startsWith(selectedYear.value))
 })
 const directions = computed(() => {

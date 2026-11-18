@@ -1,6 +1,7 @@
 package com.lifelog.travel.trajectory;
 
 import com.lifelog.common.api.Result;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -16,31 +17,34 @@ public class TrajectoryController {
     private TrajectoryService service;
 
     @GetMapping
-    public Result list(@ModelAttribute TrajectoryQueryDTO query,
-                       @RequestParam(required = false) Integer year, @RequestParam(required = false) Double west,
-                       @RequestParam(required = false) Double south, @RequestParam(required = false) Double east,
-                       @RequestParam(required = false) Double north, @RequestParam(required = false) Double zoom) {
-        if (west != null || south != null || east != null || north != null || zoom != null) {
-            return Result.success(service.findMapRoutes(west, south, east, north, zoom, year));
-        }
+    @Operation(summary = "分页查询轨迹记录")
+    public Result list(@ModelAttribute TrajectoryQueryDTO query) {
         return Result.success(service.findPage(query));
     }
 
+    @GetMapping("/map")
+    @Operation(summary = "按坐标范围查询轨迹记录")
+    public Result map(@ModelAttribute TrajectoryMapQueryDTO query) {
+        return Result.success(service.findMapRoutes(query));
+    }
+
     @GetMapping("/{id}")
+    @Operation(summary = "查询单条轨迹")
     public Result get(@PathVariable Long id) { return Result.success(service.findById(id)); }
 
     @PostMapping
+    @Operation(summary = "新增轨迹")
     public Result add(@RequestBody Trajectory trajectory) { return Result.success(service.save(trajectory)); }
 
-    @PostMapping("/batch")
-    public Result addBatch(@RequestBody List<Trajectory> trajectories) { return Result.success(service.saveBatch(trajectories)); }
-
     @PutMapping("/{id}")
+    @Operation(summary = "修改轨迹")
     public Result update(@PathVariable Long id, @RequestBody Trajectory trajectory) { return Result.success(service.update(id, trajectory)); }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "删除轨迹")
     public Result delete(@PathVariable Long id) { service.delete(id); return Result.success(); }
 
     @DeleteMapping("/batch")
+    @Operation(summary = "批量删除轨迹")
     public Result deleteBatch(@RequestBody List<Long> ids) { return Result.success(service.deleteBatch(ids)); }
 }

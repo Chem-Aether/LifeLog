@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Body, HTTPException, Path, Query
+from shapely.errors import GEOSException
 
-from ..utils.models import IdsRequest, PointsRequest, RegionIdsRequest
+from ..utils.models import IdsRequest, PointsRequest, RegionIdsRequest, RouteIntersectionsRequest
 from ..utils.responses import geojson, payload
 from ..services import admin_boundaries as regions
 
@@ -56,6 +57,14 @@ def boundaries(body: IdsRequest = Body(description="提交需要获取边界的�
 @router.post("/paths", summary="批量查询行政区节点及其祖先路径")
 def paths(body: RegionIdsRequest = Body(description="提交足迹缓存的行政区节点 ID，批量返回对应路径；最多 500 项")):
     return payload(regions.region_records(body.ids))
+
+
+@router.post("/route-intersections", summary="识别轨迹穿过的叶子行政区")
+def route_intersections(body: RouteIntersectionsRequest = Body(description="提交最多 50 条 LineString 或 MultiLineString 轨迹，按轨迹返回相交的叶子行政区及完整路径")):
+    try:
+        return payload(regions.route_intersections(body.routes))
+    except (TypeError, ValueError, GEOSException):
+        raise HTTPException(400, "轨迹 GeoJSON 无效")
 
 
 @router.get("/{node_id}", summary="根据行政区 ID 查询行政区信息")

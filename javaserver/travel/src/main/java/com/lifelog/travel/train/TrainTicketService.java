@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.lifelog.travel.trajectory.Trajectory;
+import com.lifelog.travel.trajectory.TrajectoryMapper;
+import com.lifelog.travel.region.LitRegionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +20,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.time.ZoneId;
 import java.util.stream.Collectors;
 
 /** 处理铁路行程及途经站的查询、校验、持久化和里程计算。 */
@@ -25,13 +29,18 @@ public class TrainTicketService {
     private static final double EARTH_RADIUS_KM = 6371.0088;
     private final TrainRecordMapper mapper;
     private final TrainWaypointMapper waypointMapper;
+    private final TrajectoryMapper trajectoryMapper;
     private final ObjectMapper objectMapper;
+    private final LitRegionService litRegionService;
 
     /** 创建铁路行程业务服务。 */
-    public TrainTicketService(TrainRecordMapper mapper, TrainWaypointMapper waypointMapper, ObjectMapper objectMapper) {
+    public TrainTicketService(TrainRecordMapper mapper, TrainWaypointMapper waypointMapper,
+                              TrajectoryMapper trajectoryMapper, ObjectMapper objectMapper, LitRegionService litRegionService) {
         this.mapper = mapper;
         this.waypointMapper = waypointMapper;
+        this.trajectoryMapper = trajectoryMapper;
         this.objectMapper = objectMapper;
+        this.litRegionService = litRegionService;
     }
 
     /** 按条件分页查询铁路行程并加载途经站。 */
@@ -62,35 +71,73 @@ public class TrainTicketService {
         validate(record);
         prepare(record);
         record.setTrainId(null);
+        record.setTrajectoryId(null);
+        Trajectory route = toTrajectory(record);
+        trajectoryMapper.insertRailwayRoute(route);
+        record.setTrajectoryId(route.getTrajectoryId());
         mapper.insert(record);
-        mapper.updateRoute(record.getTrainId(), record.getRouteGeoJson());
         replaceWaypoints(record.getTrainId(), record.getWaypoints());
+        litRegionService.replaceTransit(record.getTrajectoryId(), record.getRegionPaths() == null ? List.of() : record.getRegionPaths());
         return get(record.getTrainId());
     }
 
     /** 校验并事务性更新行程、线路和途经站。 */
     @Transactional
     public TrainRecord update(Long id, TrainRecord record) {
-        if (mapper.selectById(id) == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "列车记录不存在");
+        TrainRecord existing = mapper.selectById(id);
+        if (existing == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "列车记录不存在");
         validate(record);
         prepare(record);
         record.setTrainId(id);
+        record.setTrajectoryId(existing.getTrajectoryId());
         mapper.updateById(record);
-        mapper.updateRoute(id, record.getRouteGeoJson());
+        if (trajectoryMapper.updateRailwayRoute(toTrajectory(record)) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "关联铁路轨迹不存在或类型不匹配");
+        }
+        litRegionService.replaceTransit(record.getTrajectoryId(), record.getRegionPaths() == null ? List.of() : record.getRegionPaths());
         replaceWaypoints(id, record.getWaypoints());
         return get(id);
     }
 
     /** 删除指定铁路行程。 */
+    @Transactional
     public void delete(Long id) {
-        if (mapper.deleteById(id) == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "列车记录不存在");
+        TrainRecord record = mapper.selectById(id);
+        if (record == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "列车记录不存在");
+        mapper.deleteById(id);
+        if (trajectoryMapper.deleteRailwayRoute(record.getTrajectoryId()) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "关联铁路轨迹不存在或类型不匹配");
+        }
     }
 
     /** 批量删除去重后的有效行程 ID。 */
+    @Transactional
     public int deleteBatch(List<Long> ids) {
         List<Long> validIds = ids == null ? List.of() : ids.stream().filter(Objects::nonNull).filter(id -> id > 0).distinct().toList();
         if (validIds.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择有效的铁路行程");
-        return mapper.delete(new LambdaQueryWrapper<TrainRecord>().in(TrainRecord::getTrainId, validIds));
+        List<TrainRecord> records = mapper.selectList(new LambdaQueryWrapper<TrainRecord>().in(TrainRecord::getTrainId, validIds));
+        int deleted = 0;
+        for (TrainRecord record : records) {
+            mapper.deleteById(record.getTrainId());
+            if (trajectoryMapper.deleteRailwayRoute(record.getTrajectoryId()) == 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "关联铁路轨迹不存在或类型不匹配");
+            }
+            deleted++;
+        }
+        return deleted;
+    }
+
+    private Trajectory toTrajectory(TrainRecord record) {
+        Trajectory route = new Trajectory();
+        route.setTrajectoryId(record.getTrajectoryId());
+        route.setName(record.getTrainNo() + " " + record.getStartStationName() + " - " + record.getEndStationName());
+        route.setActivityType("train");
+        route.setStartedAt(record.getDepartureTime().atZone(ZoneId.of("Asia/Shanghai")).toOffsetDateTime());
+        route.setEndedAt(record.getArrivalTime() == null ? null
+                : record.getArrivalTime().atZone(ZoneId.of("Asia/Shanghai")).toOffsetDateTime());
+        route.setRouteGeoJson(record.getRouteGeoJson());
+        route.setPointCount(0);
+        return route;
     }
 
     /** 为行程记录加载其途经站列表。 */

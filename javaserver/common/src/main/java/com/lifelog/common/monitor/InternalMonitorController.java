@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
+/** 提供受内部密钥保护的服务运行指标接口。 */
 @RestController
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "monitor.enabled", havingValue = "true", matchIfMissing = true)

@@ -28,9 +28,8 @@
     ><span aria-hidden="true">›</span></button>
     <el-button class="admin-entry glass-surface" @click="goToAdmin">管理数据</el-button>
     <div v-if="visibleLayers.includes('foot')" class="foot-summary glass-surface">
-      <div><strong>{{ footprintSummary.cities }}</strong><span>去过城市</span></div>
-      <div><strong>{{ footprintSummary.transitCities }}</strong><span>途经城市</span></div>
-      <div><strong>{{ footprintSummary.places }}</strong><span>去过地点</span></div>
+      <div><strong>{{ footprintSummary.cities }}</strong><span>探索城市</span></div>
+      <div><strong>{{ footprintSummary.places }}</strong><span>探索地点</span></div>
     </div>
     <div v-if="timelineYears.length" class="timeline glass-surface">
       <button
@@ -103,7 +102,7 @@ const drawerOpen = ref(false)
 const routeSelection = ref(null)
 const selectedPlace = ref(null)
 const placeDrawerOpen = ref(false)
-const footprintSummary = ref({ cities: 0, transitCities: 0, places: 0 })
+const footprintSummary = ref({ cities: 0, places: 0 })
 const timelineYears = ref([])
 const selectedYear = ref('all')
 const yearTrack = ref(null)

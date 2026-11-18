@@ -27,6 +27,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+/** 汇总各服务、数据库和媒体存储的运行状态与资源用量。 */
 @Service
 @RequiredArgsConstructor
 public class MonitorService {

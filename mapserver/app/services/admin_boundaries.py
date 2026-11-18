@@ -2,7 +2,7 @@ import sqlite3
 from contextlib import closing
 from functools import lru_cache
 
-from shapely.geometry import Point, mapping
+from shapely.geometry import LineString, MultiLineString, Point, mapping, shape
 
 from app.settings import ADMIN_BOUNDARIES_PATH
 from app.utils.geopackage import decode_geometry
@@ -137,3 +137,33 @@ def _reverse_cached(longitude, latitude):
 
 def reverse(longitude, latitude):
     return _reverse_cached(round(longitude, 5), round(latitude, 5))
+
+
+def route_intersections(routes):
+    found = {}
+    with closing(_connect()) as connection:
+        for item in routes:
+            line = shape(item.geometry)
+            if not isinstance(line, (LineString, MultiLineString)) or line.is_empty:
+                continue
+            min_x, min_y, max_x, max_y = line.bounds
+            candidates = connection.execute(
+                "SELECT b.* FROM rtree_admin_boundaries_geom r "
+                "JOIN admin_boundaries b ON b.fid = r.id "
+                "WHERE r.minx <= ? AND r.maxx >= ? AND r.miny <= ? AND r.maxy >= ? "
+                "AND NOT EXISTS (SELECT 1 FROM admin_boundaries child WHERE child.parent_id = b.node_id)",
+                (max_x, min_x, max_y, min_y),
+            ).fetchall()
+            for raw in candidates:
+                row = dict(raw)
+                region = decode_geometry(row["geom"])
+                if not line.intersects(region) or line.intersection(region).length <= 0:
+                    continue
+                path = [_node(node) for node in _path(connection, row["node_id"])]
+                if not path:
+                    continue
+                key = (item.id, row["node_id"])
+                found.setdefault(key, {
+                    "routeId": item.id, "regionId": row["node_id"], "path": path,
+                })
+    return sorted(found.values(), key=lambda region: (region["routeId"], region["regionId"]))

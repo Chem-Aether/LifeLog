@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** 提供仅管理员可访问的系统监控接口。 */
 @RestController
 @RequestMapping("/admin/monitor")
 @RequiredArgsConstructor

@@ -27,8 +27,16 @@ public class FlightRecord {
     private String aircraftRegistration;
     /** 出发机场 ICAO 代码。 */
     private String departureIcao;
+    /** 出发机场 IATA 代码快照。 */
+    private String departureIata;
     /** 出发机场名称。 */
     private String departureAirportName;
+    /** 起飞机场坐标快照的经度，由 PostGIS 几何字段读取。 */
+    @TableField(exist = false)
+    private BigDecimal departureLongitude;
+    /** 起飞机场坐标快照的纬度，由 PostGIS 几何字段读取。 */
+    @TableField(exist = false)
+    private BigDecimal departureLatitude;
     /** 出发航站楼。 */
     private String departureTerminal;
     /** 登机方式。 */
@@ -37,8 +45,16 @@ public class FlightRecord {
     private LocalDateTime departureTime;
     /** 到达机场 ICAO 代码。 */
     private String arrivalIcao;
+    /** 到达机场 IATA 代码快照。 */
+    private String arrivalIata;
     /** 到达机场名称。 */
     private String arrivalAirportName;
+    /** 降落机场坐标快照的经度，由 PostGIS 几何字段读取。 */
+    @TableField(exist = false)
+    private BigDecimal arrivalLongitude;
+    /** 降落机场坐标快照的纬度，由 PostGIS 几何字段读取。 */
+    @TableField(exist = false)
+    private BigDecimal arrivalLatitude;
     /** 到达航站楼。 */
     private String arrivalTerminal;
     /** 下机方式。 */

@@ -52,28 +52,33 @@
             <h2>{{ activeCity.name }}</h2>
             <p>{{ activeCity.provinceName || '旅行足迹' }}<span v-if="activeCity.latestDate"> · 最近到访 {{ activeCity.latestDate }}</span></p>
           </div>
-          <div class="gallery-count"><strong>{{ activeCity.photos.length }}</strong><span>张照片</span></div>
+          <div class="gallery-count"><strong>{{ activeCity.places.size }}</strong><span>个地点 · {{ activeCity.photos.length }} 张照片</span></div>
         </header>
 
-        <div v-if="activeCity.photos.length" class="photo-grid">
-          <article v-for="photo in activeCity.photos" :key="photo.key" class="photo-tile" :class="{ 'is-loaded': loadedPhotoKeys.has(photo.key) }">
+        <div v-if="activeCity.places.size" class="photo-grid">
+          <button
+            v-for="place in activeCity.places.values()"
+            :key="place.key"
+            class="photo-tile place-tile"
+            :class="{ 'is-loaded': loadedPhotoKeys.has(place.cover.key) }"
+            :aria-label="`${place.name}，${place.photos.length} 张照片`"
+            @click="openPlace(place)"
+          >
             <el-image
-              :src="photo.url"
-              :preview-src-list="previewUrls"
-              :initial-index="photo.index"
-              hide-on-click-modal
-              :alt="`${photo.placeName}旅行照片`"
+              :src="place.cover.url"
+              :alt="`${place.name}旅行照片`"
               fit="cover"
               loading="lazy"
-              @load="markPhotoLoaded(photo.key)"
+              @load="markPhotoLoaded(place.cover.key)"
             >
               <template #error><div class="photo-error"><el-icon><Picture /></el-icon></div></template>
             </el-image>
             <div class="photo-caption">
-              <strong>{{ photo.placeName }}</strong>
-              <span>{{ photo.visitDate || photo.regionName || '旅行记录' }}</span>
+              <strong>{{ place.name }}</strong>
+              <span>{{ place.cover.visitDate || place.cover.regionName || '旅行记录' }}</span>
             </div>
-          </article>
+            <span v-if="place.photos.length > 1" class="photo-count">{{ place.photos.length }} 张</span>
+          </button>
         </div>
         <div v-else class="gallery-empty">
           <el-icon><Picture /></el-icon>
@@ -81,6 +86,8 @@
         </div>
       </section>
     </div>
+
+    <PlacePhotoViewer v-model="placeDialogVisible" :place="selectedPlace" />
   </div>
 </template>
 
@@ -88,6 +95,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ArrowRight, Location, Picture, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import PlacePhotoViewer from '@/modules/travel/components/PlacePhotoViewer.vue'
 import { getFootprints } from '@/modules/travel/apis/travel.js'
 import { enrichFootprintRegions } from '@/modules/travel/apis/sysResource.js'
 import { mediaThumbnailUrl, mediaUrl } from '@/modules/travel/apis/media.js'
@@ -99,6 +107,8 @@ const loadedPhotoKeys = ref(new Set())
 const searchText = ref('')
 const selectedYear = ref('all')
 const activeCityKey = ref('')
+const selectedPlace = ref(null)
+const placeDialogVisible = ref(false)
 
 const years = computed(() => [...new Set(records.value.map(item => String(item.visitDate || '').slice(0, 4))
   .filter(year => /^\d{4}$/.test(year)))].sort((a, b) => b.localeCompare(a)))
@@ -108,13 +118,17 @@ const cities = computed(() => {
   const groups = new Map()
   const matchingRecords = records.value.filter(item => {
     const region = getFootprintRegion(item)
-    if (item.visitType === 'transit') return false
     if (selectedYear.value !== 'all' && !String(item.visitDate || '').startsWith(selectedYear.value)) return false
     if (!query) return true
     return `${region.cityName} ${region.provinceName} ${item.placeName || ''} ${region.regionName}`.toLocaleLowerCase().includes(query)
   })
 
   for (const item of matchingRecords) {
+    const media = (Array.isArray(item.mediaUrls) ? item.mediaUrls : [])
+      .map(url => ({ url, originalUrl: mediaUrl(url) }))
+      .filter(entry => entry.originalUrl)
+    if (!media.length) continue
+
     const region = getFootprintRegion(item)
     const provinceName = String(region.provinceName || '').trim()
     const cityName = String(region.cityName || '').trim()
@@ -124,19 +138,28 @@ const cities = computed(() => {
       groups.set(key, { key, name, provinceName, unassigned: !cityName, places: new Map(), photos: [], latestDate: '' })
     }
     const city = groups.get(key)
-    if (!city.places.has(item.footprintId ?? item.placeName)) city.places.set(item.footprintId ?? item.placeName, item)
     if (item.visitDate && item.visitDate > city.latestDate) city.latestDate = item.visitDate
-    for (const url of (Array.isArray(item.mediaUrls) ? item.mediaUrls : [])) {
-      const mediaUrlValue = mediaUrl(url)
-      if (!mediaUrlValue) continue
-      city.photos.push({
-        key: `${item.footprintId}-${url}`,
-        url: mediaThumbnailUrl(url),
-        originalUrl: mediaUrlValue,
-        placeName: item.placeName || '未命名地点',
+    const placeName = String(item.placeName || '').trim() || '未命名地点'
+    const normalizedName = placeName.toLocaleLowerCase()
+    const placeKey = normalizedName === '未命名地点'
+      ? `unnamed:${item.footprintId ?? `${item.longitude},${item.latitude}`}`
+      : normalizedName
+    if (!city.places.has(placeKey)) {
+      city.places.set(placeKey, { key: `${key}:${placeKey}`, name: placeName, photos: [], latestDate: '' })
+    }
+    const place = city.places.get(placeKey)
+    if (item.visitDate && item.visitDate > place.latestDate) place.latestDate = item.visitDate
+    for (const entry of media) {
+      const photo = {
+        key: `${item.footprintId}-${entry.url}`,
+        url: mediaThumbnailUrl(entry.url),
+        originalUrl: entry.originalUrl,
+        placeName,
         regionName: region.regionName,
         visitDate: item.visitDate || '',
-      })
+      }
+      city.photos.push(photo)
+      place.photos.push(photo)
     }
   }
 
@@ -144,6 +167,11 @@ const cities = computed(() => {
     .map(city => {
       city.photos.sort((a, b) => b.visitDate.localeCompare(a.visitDate))
       city.photos.forEach((photo, index) => { photo.index = index })
+      for (const place of city.places.values()) {
+        place.photos.sort((a, b) => b.visitDate.localeCompare(a.visitDate))
+        place.photos.forEach((photo, index) => { photo.index = index })
+        place.cover = place.photos[0]
+      }
       return city
     })
     .filter(city => city.photos.length > 0)
@@ -151,10 +179,14 @@ const cities = computed(() => {
 })
 
 const activeCity = computed(() => cities.value.find(city => city.key === activeCityKey.value) || cities.value[0] || null)
-const previewUrls = computed(() => activeCity.value?.photos.map(photo => photo.originalUrl) || [])
 const cityCount = computed(() => cities.value.filter(city => !city.unassigned).length)
-const placeCount = computed(() => cities.value.reduce((sum, city) => sum + city.places.size, 0))
+const placeCount = computed(() => cities.value.reduce((sum, city) => sum + [...city.places.values()].filter(place => place.photos.length).length, 0))
 const photoCount = computed(() => cities.value.reduce((sum, city) => sum + city.photos.length, 0))
+
+function openPlace(place) {
+  selectedPlace.value = place
+  placeDialogVisible.value = true
+}
 
 function markPhotoLoaded(key) {
   if (loadedPhotoKeys.value.has(key)) return
@@ -215,8 +247,10 @@ onMounted(async () => {
 .gallery-count { display:flex; flex-direction:column; align-items:flex-end; color:#8a999e; font-size:10px; }.gallery-count strong { color:#315b5a; font-size:18px; }
 .photo-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
 .photo-tile { position:relative; min-width:0; overflow:hidden; aspect-ratio:1; border:1px solid #e2e9e9; border-radius:5px; background:#e8efee; }
+.place-tile { display:block; width:100%; padding:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .photo-tile :deep(.el-image) { display:block; width:100%; height:100%; cursor:zoom-in; }.photo-tile :deep(.el-image__inner) { opacity:0; transition:opacity .32s ease,transform .24s ease; }.photo-tile.is-loaded :deep(.el-image__inner) { opacity:1; }.photo-tile:hover :deep(.el-image__inner) { transform:scale(1.035); }
 .photo-caption { position:absolute; inset:auto 0 0; display:flex; flex-direction:column; gap:3px; padding:25px 9px 8px; background:linear-gradient(transparent,rgba(9,23,25,.76)); color:#fff; pointer-events:none; }.photo-caption strong,.photo-caption span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.photo-caption strong { font-size:11px; font-weight:650; }.photo-caption span { color:rgba(255,255,255,.78); font-size:9px; }
+.photo-count { position:absolute; top:7px; right:7px; padding:4px 7px; border:1px solid rgba(255,255,255,.5); border-radius:4px; background:rgba(16,34,39,.72); color:#fff; font-size:10px; }
 .photo-error,.gallery-empty,.empty-state { display:flex; align-items:center; justify-content:center; flex-direction:column; color:#829397; }.photo-error { width:100%; height:100%; color:#91a6a6; }.gallery-empty { min-height:250px; gap:9px; border:1px dashed #cedbdb; border-radius:6px; background:#fbfcfc; font-size:12px; }.gallery-empty .el-icon,.empty-state .el-icon { color:#68a6a2; font-size:26px; }
 .empty-state { min-height:330px; gap:9px; border:1px solid var(--line); border-radius:7px; background:#fff; text-align:center; }.empty-state strong { color:#40565b; font-size:14px; }.empty-state span { color:#87969b; font-size:11px; }
 @media(max-width:1050px) { .photo-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }

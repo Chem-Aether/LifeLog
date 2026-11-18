@@ -176,6 +176,7 @@ import {
   deleteTrainTicket,
   deleteTrainTickets,
 } from '@/modules/travel/apis/trainTickets.js'
+import { calculateRouteRegionPaths, notifyTravelRoutesChanged } from '@/modules/travel/utils/regionLighting.js'
 import { getTrainTimetable } from '@/modules/travel/apis/spider.js'
 import { sampleRailwayRoute } from '@/modules/travel/apis/railway.js'
 import { useResourceSearch } from '@/modules/travel/composables/useResourceSearch.js'
@@ -383,11 +384,22 @@ const saveEdit = async () => {
 
   saving.value = true
   try {
-    if (item.trainId) {
-      await updateTrainTicket(item)
-    } else {
-      await addTrainTicket(item)
+    const payload = {
+      ...item,
+      waypoints: (item.waypoints || []).map(({ sequence, stationName, longitude, latitude }) => ({
+        sequence, stationName, longitude, latitude,
+      })),
     }
+    const routeGeometry = typeof payload.routeGeoJson === 'string'
+      ? JSON.parse(payload.routeGeoJson)
+      : payload.routeGeoJson
+    payload.regionPaths = await calculateRouteRegionPaths(routeGeometry, payload.departureTime)
+    if (item.trainId) {
+      await updateTrainTicket(payload)
+    } else {
+      await addTrainTicket(payload)
+    }
+    notifyTravelRoutesChanged()
 
     editIndex.value = -1
     editBackup.value = null
@@ -630,6 +642,7 @@ const handleDelete = async (idx) => {
     await ElMessageBox.confirm(`确定删除 ${item.trainNo} ${item.startStationName} 至 ${item.endStationName} 的行程吗？`, '删除行程', { type: 'warning' })
     deleting.value = true
     await deleteTrainTicket(item.trainId)
+    notifyTravelRoutesChanged()
     if (pageData.value.length === 1 && currentPage.value > 1) currentPage.value -= 1
     await loadData()
     ElMessage.success('删除成功')
@@ -669,6 +682,7 @@ const deleteSelected = async () => {
   deleting.value = true
   try {
     const result = await deleteTrainTickets(selected.map(row => row.trainId))
+    notifyTravelRoutesChanged()
     const deleted = Number(result?.data ?? result) || 0
     clearTableSelection()
     const remaining = Math.max(0, (pageInfo.value.total || 0) - deleted)

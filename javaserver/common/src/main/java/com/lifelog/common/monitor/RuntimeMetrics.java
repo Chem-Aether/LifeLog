@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
+/** 收集当前 Java 服务的请求速率、运行时长和资源指标。 */
 @Component
 public class RuntimeMetrics extends OncePerRequestFilter {
     private final long startedAt = System.nanoTime();
