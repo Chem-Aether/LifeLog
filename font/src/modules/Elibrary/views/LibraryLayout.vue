@@ -1,0 +1,25 @@
+<template>
+  <div class="library-layout">
+    <header class="mobile-header"><button :aria-label="navOpen ? '关闭导航' : '打开导航'" @click="navOpen=!navOpen"><el-icon><Close v-if="navOpen"/><Menu v-else/></el-icon></button><div><strong>图书管理</strong><span>{{ route.path.endsWith('/manage') ? '资料管理' : '封面书架' }}</span></div><RouterLink to="/home" aria-label="返回系统主页"><el-icon><HomeFilled /></el-icon></RouterLink></header>
+    <button v-if="navOpen" class="nav-backdrop" aria-label="关闭导航" @click="navOpen=false"></button>
+    <aside class="sidebar" :class="{open:navOpen}">
+      <RouterLink class="brand" to="/elibrary"><span class="brand-mark"><el-icon><Collection /></el-icon></span><span><strong>图书管理</strong><small>PERSONAL LIBRARY</small></span><button class="nav-close" aria-label="关闭导航" @click.prevent="navOpen=false"><el-icon><Close /></el-icon></button></RouterLink>
+      <div class="nav-caption">个人书架</div><RouterLink class="nav-link" to="/elibrary/books"><el-icon><Reading /></el-icon>封面书架</RouterLink><RouterLink class="nav-link" to="/elibrary/manage"><el-icon><Edit /></el-icon>资料管理</RouterLink>
+      <div class="sidebar-note"><strong>整理知识，持续阅读</strong><span>书籍、习题与讲义都在这里</span></div>
+      <RouterLink class="back-link" to="/home"><el-icon><HomeFilled /></el-icon>返回系统主页</RouterLink>
+    </aside>
+    <main class="main-content"><router-view /></main>
+  </div>
+</template>
+<script setup>
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { Close, Collection, Edit, HomeFilled, Menu, Reading } from '@element-plus/icons-vue'
+const navOpen=ref(false)
+const route=useRoute()
+watch(()=>route.path,()=>{navOpen.value=false})
+</script>
+<style>
+.library-layout{display:flex;min-height:100vh;background:#f3f6f7;color:#263a42}.library-layout .sidebar{position:sticky;top:0;display:flex;width:220px;height:100vh;flex:0 0 220px;flex-direction:column;padding:20px 12px;border-right:1px solid #e1e8ea;background:#fff}.library-layout .brand{display:flex;align-items:center;gap:11px;padding:6px 10px 30px;color:inherit;text-decoration:none}.library-layout .brand-mark{display:grid;width:36px;height:36px;place-items:center;border-radius:7px;background:#258b88;color:white;font-size:18px}.library-layout .brand strong,.library-layout .brand small{display:block}.library-layout .brand strong{font-size:15px}.library-layout .brand small{margin-top:4px;color:#94a1a5;font-size:9px;letter-spacing:.7px}.library-layout .nav-caption{padding:0 10px 9px;color:#9aa6aa;font-size:10px}.library-layout .nav-link{display:flex;align-items:center;gap:10px;min-height:43px;margin-bottom:4px;padding:0 11px;border-radius:6px;color:#71818b;font-size:13px;text-decoration:none}.library-layout .nav-link:hover,.library-layout .nav-link.router-link-active{background:#e9f4f2;color:#197d79}.library-layout .sidebar-note{display:grid;gap:5px;margin-top:auto;padding:14px 10px;color:#64787f;font-size:11px}.library-layout .sidebar-note span{color:#97a3a7;font-size:10px}.library-layout .back-link{display:flex;align-items:center;gap:8px;padding:13px 10px;border-top:1px solid #edf0f2;color:#71818b;font-size:12px;text-decoration:none}.library-layout .main-content{min-width:0;flex:1;padding:28px clamp(18px,3vw,44px)}.library-layout .mobile-header,.library-layout .nav-backdrop{display:none}.library-layout .nav-close{display:none}
+@media(max-width:760px),(orientation:portrait) and (max-width:1100px){.library-layout{display:block;min-height:100dvh}.library-layout .sidebar{position:fixed;z-index:30;inset:0 auto 0 0;width:min(286px,86vw);height:100dvh;box-sizing:border-box;transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 32px #1f30391f}.library-layout .sidebar.open{transform:translateX(0)}.library-layout .brand{padding-bottom:28px}.library-layout .sidebar .nav-close{display:grid;width:32px;height:32px;margin-left:auto;place-items:center;border:0;border-radius:5px;background:transparent;color:#71818b;font-size:17px}.library-layout .mobile-header{position:fixed;z-index:20;inset:0 0 auto;display:grid;height:58px;grid-template-columns:42px 1fr 42px;align-items:center;padding:0 12px;border-bottom:1px solid #dfe7ea;background:#fffffff5;backdrop-filter:blur(12px)}.library-layout .mobile-header button,.library-layout .mobile-header a{display:grid;width:36px;height:36px;place-items:center;border:0;border-radius:5px;background:transparent;color:#53676f;font-size:18px;text-decoration:none}.library-layout .mobile-header button:hover,.library-layout .mobile-header a:hover{background:#f0f5f5;color:#258b88}.library-layout .mobile-header>div{text-align:center}.library-layout .mobile-header strong,.library-layout .mobile-header span{display:block}.library-layout .mobile-header strong{font-size:13px}.library-layout .mobile-header span{margin-top:2px;color:#89979d;font-size:10px}.library-layout .nav-backdrop{position:fixed;z-index:25;inset:0;display:block;border:0;background:#14232973;backdrop-filter:blur(2px)}.library-layout .main-content{padding:78px 14px 28px}}
+</style>

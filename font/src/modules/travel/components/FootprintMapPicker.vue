@@ -54,6 +54,7 @@ import { ElMessage } from 'element-plus'
 import { maplibregl } from '@/utils/maplibre.js'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { reverseGeocode, reverseGeocodeBatch, searchPoiCatalog } from '@/modules/travel/apis/sysResource.js'
+import { formatRegionPath } from '@/modules/travel/utils/footprintRegion.js'
 import { MAP_BASE_URL } from '@/utils/request.js'
 import { subwayMapLayers } from '@/modules/travel/utils/subwayMapLayers.js'
 
@@ -117,17 +118,13 @@ function setCoordinateInputs(longitude, latitude) {
 function formatLocation(location) {
   const path = location?.path || []
   const matched = path.at(-1)
-  const names = path.filter(node => node.level > 0).map(node => node.name).filter(Boolean)
-    .reduce((result, name) => {
-      if (result.at(-1) !== name) result.push(name)
-      return result
-    }, [])
+  const names = path.filter(node => Number(node.level) > 0)
   return {
     regionPath: path,
     adcode: matched?.regionCode || '',
     regionId: matched?.id || '',
     districtName: matched?.name || '',
-    fullName: names.join('')
+    fullName: formatRegionPath(names)
   }
 }
 

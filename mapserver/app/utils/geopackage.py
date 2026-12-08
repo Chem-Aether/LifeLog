@@ -1,7 +1,8 @@
 import math
-from shapely import from_wkb
 
 def decode_geometry(blob):
+    from shapely import from_wkb
+
     if not blob or blob[:2] != b"GP":
         raise ValueError("Invalid GeoPackage geometry")
     envelope_sizes = (0, 32, 48, 48, 64)

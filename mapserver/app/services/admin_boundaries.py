@@ -1,4 +1,5 @@
 import sqlite3
+import json
 from contextlib import closing
 from functools import lru_cache
 
@@ -17,10 +18,13 @@ def _connect():
 
 
 def _node(row):
+    name = row["name"] or row["name_local"]
     return {
         "id": row["node_id"], "parentId": row["parent_id"],
-        "countryCode": row["country_code"], "regionCode": row["region_code"],
-        "level": row["level"], "name": row["name"], "type": row["type"],
+        "countryCode": row["country_code"], "regionCode": row["source_id"],
+        "level": row["level"], "name": name, "nameLocal": row["name_local"],
+        "aliases": json.loads(row["aliases"] or "[]"), "type": row["type"],
+        "continent": json.loads(row["continent"] or "[]"),
     }
 
 
@@ -47,7 +51,7 @@ def _region_record_cached(node_id):
         row = _record(connection, node_id)
         if not row:
             return None
-        return {"path": [_node(item) for item in _path(connection, node_id)], "dataVersion": row["data_version"]}
+        return {"path": [_node(item) for item in _path(connection, node_id)]}
 
 
 def region_record(node_id):
@@ -68,10 +72,11 @@ def boundary_feature(row):
     if not row:
         return None
     geometry = decode_geometry(row["geom"])
+    min_lon, min_lat, max_lon, max_lat = geometry.bounds
     return {
         "type": "Feature", "id": row["node_id"],
-        "bbox": [row["min_lon"], row["min_lat"], row["max_lon"], row["max_lat"]],
-        "properties": {**_node(row), "dataVersion": row["data_version"]},
+        "bbox": [min_lon, min_lat, max_lon, max_lat],
+        "properties": _node(row),
         "geometry": mapping(geometry),
     }
 
@@ -80,17 +85,16 @@ def search(keyword, level=0, country_code=None, limit=20):
     like = f"%{keyword[:80]}%"
     with closing(_connect()) as connection:
         rows = connection.execute(
-            "SELECT * FROM admin_boundaries WHERE (name LIKE ? OR region_code LIKE ?) "
+            "SELECT * FROM admin_boundaries WHERE (name LIKE ? OR name_local LIKE ? OR aliases LIKE ? OR source_id LIKE ?) "
             "AND (? = 0 OR level = ?) AND (? IS NULL OR country_code = ?) "
-            "ORDER BY CASE WHEN name = ? OR region_code = ? THEN 0 ELSE 1 END, level, name LIMIT ?",
-            (like, like, level, level, country_code, country_code, keyword, keyword, limit),
+            "ORDER BY CASE WHEN name = ? OR name_local = ? OR source_id = ? THEN 0 ELSE 1 END, level, name LIMIT ?",
+            (like, like, like, like, level, level, country_code, country_code, keyword, keyword, keyword, limit),
         ).fetchall()
         results = []
         for raw in rows:
             row = dict(raw)
             results.append({
                 "path": [_node(item) for item in _path(connection, row["node_id"])],
-                "dataVersion": row["data_version"],
             })
         return results
 
@@ -99,16 +103,16 @@ def search_boundaries(keyword, level=0, limit=20):
     like = f"%{keyword[:80]}%"
     with closing(_connect()) as connection:
         rows = connection.execute(
-            "SELECT * FROM admin_boundaries WHERE (name LIKE ? OR region_code LIKE ?) "
+            "SELECT * FROM admin_boundaries WHERE (name LIKE ? OR name_local LIKE ? OR aliases LIKE ? OR source_id LIKE ?) "
             "AND (? = 0 OR level = ?) ORDER BY level DESC, name LIMIT ?",
-            (like, like, level, level, limit),
+            (like, like, like, like, level, level, limit),
         ).fetchall()
         results = []
         for raw in rows:
             row = dict(raw)
             point = decode_geometry(row["geom"]).representative_point()
             results.append({
-                "type": "region", "id": row["node_id"], "name": row["name"],
+                "type": "region", "id": row["node_id"], "name": row["name"] or row["name_local"],
                 "longitude": point.x, "latitude": point.y, "region": _node(row),
             })
         return results
@@ -122,16 +126,21 @@ def _reverse_cached(longitude, latitude):
             "SELECT b.* FROM rtree_admin_boundaries_geom r "
             "JOIN admin_boundaries b ON b.fid = r.id "
             "WHERE r.minx <= ? AND r.maxx >= ? AND r.miny <= ? AND r.maxy >= ? "
-            "ORDER BY b.level DESC, b.bbox_area ASC",
+            "ORDER BY b.level DESC",
             (longitude, longitude, latitude, latitude),
         ).fetchall()
-        matched = [dict(row) for row in rows if decode_geometry(row["geom"]).covers(point)]
-        matched.sort(key=lambda row: (-row["level"], row["bbox_area"], row["node_id"]))
+        matched = []
+        for raw in rows:
+            row = dict(raw)
+            geometry = decode_geometry(row["geom"])
+            if geometry.covers(point):
+                matched.append((row, geometry.area))
+        matched.sort(key=lambda item: (-item[0]["level"], item[1], item[0]["node_id"]))
+        matched = [row for row, _area in matched]
         chain = _path(connection, matched[0]["node_id"]) if matched else []
     nodes = [_node(row) for row in chain]
     return {
         "longitude": longitude, "latitude": latitude, "path": nodes,
-        "dataVersion": chain[-1]["data_version"] if chain else None,
     }
 
 

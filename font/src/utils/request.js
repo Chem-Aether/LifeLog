@@ -12,6 +12,7 @@ export const AUTH_BASE_URL = normalizeBaseUrl(import.meta.env.VITE_AUTH_BASE_URL
 export const BILL_BASE_URL = normalizeBaseUrl(import.meta.env.VITE_BILL_BASE_URL, 'VITE_BILL_BASE_URL')
 export const TRAVEL_BASE_URL = normalizeBaseUrl(import.meta.env.VITE_TRAVEL_BASE_URL, 'VITE_TRAVEL_BASE_URL')
 export const DIARY_BASE_URL = normalizeBaseUrl(import.meta.env.VITE_DIARY_BASE_URL, 'VITE_DIARY_BASE_URL')
+export const ELIBRARY_BASE_URL = normalizeBaseUrl(import.meta.env.VITE_ELIBRARY_BASE_URL, 'VITE_ELIBRARY_BASE_URL')
 
 export const MAP_BASE_URL = normalizeBaseUrl(
   import.meta.env.VITE_MAP_BASE_URL,
@@ -80,6 +81,7 @@ export const authRequest = createRequest(AUTH_BASE_URL)
 export const billRequest = createRequest(BILL_BASE_URL)
 export const travelRequest = createRequest(TRAVEL_BASE_URL)
 export const diaryRequest = createRequest(DIARY_BASE_URL)
+export const elibraryRequest = createRequest(ELIBRARY_BASE_URL)
 export const mapRequest = createRequest(MAP_BASE_URL, false)
 export const spiderRequest = createRequest(SPIDER_BASE_URL, false)
 

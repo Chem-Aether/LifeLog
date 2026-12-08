@@ -34,7 +34,7 @@
         <section class="module-section" aria-labelledby="module-heading">
           <div class="section-heading">
             <div><h2 id="module-heading">记录空间</h2><p>选择一个模块继续</p></div>
-            <span class="module-count">03 个模块</span>
+            <span class="module-count">04 个模块</span>
           </div>
 
           <div class="module-grid">
@@ -76,6 +76,12 @@
               </div>
               <div class="module-tags"><span>图文</span><span>心情</span><span>地点</span></div>
             </RouterLink>
+
+            <RouterLink class="module-card library-card" to="/elibrary">
+              <div class="module-card-top"><span class="module-icon"><el-icon><Collection /></el-icon></span><span class="module-arrow"><el-icon><TopRight /></el-icon></span></div>
+              <div class="module-copy"><span class="module-overline">LIBRARY</span><h3>图书管理</h3><p>整理科学书籍、学习资料和阅读进度。</p></div>
+              <div class="module-tags"><span>书架</span><span>学科</span><span>阅读</span></div>
+            </RouterLink>
           </div>
         </section>
 
@@ -94,6 +100,7 @@ import {
   ArrowRight,
   Calendar,
   Coin,
+  Collection,
   MapLocation,
   Notebook,
   SwitchButton,
@@ -164,6 +171,7 @@ async function logout() {
 .travel-card .module-icon { color: #187d79; background: #e3f2ef; }
 .bill-card .module-icon { color: #b9792a; background: #fbefdc; }
 .diary-card .module-icon { color: #bd7552; background: #f7eee7; }
+.library-card .module-icon { color: #5479b6; background: #eaf0fa; }
 .module-arrow { color: #8ba0a4; font-size: 17px; transition: color .18s ease, transform .18s ease; }
 .module-card:hover .module-arrow { color: #198b88; transform: translate(2px, -2px); }
 .module-copy { margin-top: auto; padding-top: 18px; }

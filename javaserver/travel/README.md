@@ -24,7 +24,7 @@
 
 地点分类配置保存在 `src/main/resources/icons/categories.json`，分类选项和图标键由 `GET /travel/icons` 统一提供。足迹分类 SVG 单独保存在同目录；Travel 服务启动时根据分类配置检查图标并重新生成内存 Sprite 缓存，通过 `/travel/icons/sprite.json` 与 `/travel/icons/sprite.png` 提供索引和图集。图标和分类资源公开只读，图标修改后重启 Travel 服务即可刷新。
 
-已有足迹的路径不会自动刷新。需安装 `psycopg2` 后，在 PostgreSQL 和 MapServer 运行时，从 `mapserver` 目录手动执行 `python scripts/backfill_region_path.py` 补齐空路径；行政区数据更新后执行 `python scripts/backfill_region_path.py --all` 按坐标重新反查并刷新全部缓存。数据库连接可通过 `TRAVEL_DB_URL`、`TRAVEL_DB_USERNAME`、`TRAVEL_DB_PASSWORD` 配置，MapServer 地址可通过 `MAP_BASE_URL` 配置。脚本详情见 [MapServer 运维说明](../../mapserver/README.md#行政区缓存维护)。
+足迹行政区缓存和 `lit_region` 点亮表不会自动刷新。需安装 `psycopg2` 后，在 PostgreSQL 和 MapServer 运行时，从 `mapserver` 目录手动执行 `python scripts/boundaries/backfill_region_path.py`。脚本会刷新全部足迹行政区缓存、重新计算轨迹途经地区，并在同一事务中重建打卡与途经点亮记录。数据库连接可通过 `TRAVEL_DB_URL`、`TRAVEL_DB_USERNAME`、`TRAVEL_DB_PASSWORD` 配置，MapServer 地址可通过 `MAP_BASE_URL` 配置。脚本详情见 [MapServer 运维说明](../../mapserver/README.md#行政区缓存维护)。
 
 ## 数据交换
 

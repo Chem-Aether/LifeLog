@@ -35,7 +35,7 @@
       {
         "from": "../javaserver/target",
         "to": "services/java",
-        "filter": ["auth.jar", "bill.jar", "diary.jar", "travel.jar"]
+        "filter": ["auth.jar", "bill.jar", "diary.jar", "travel.jar", "elibrary.jar"]
       }
     ],
     "win": {

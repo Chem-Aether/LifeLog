@@ -23,6 +23,7 @@
         <module>bill</module>
         <module>travel</module>
         <module>diary</module>
+        <module>elibrary</module>
     </modules>
 
     <properties>

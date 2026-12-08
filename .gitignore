@@ -38,3 +38,6 @@ spyderserver/config/amap.json
 /outputs/
 data/
 /test/
+download/
+output/
+temp/

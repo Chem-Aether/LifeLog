@@ -42,7 +42,7 @@ def reverse_batch(body: PointsRequest = Body(description="提交最多 500 个�
 def search(
     keyword: str = Query("", description="行政区名称或行政区代码关键词"),
     level: int = Query(0, ge=0, description="行政区层级；0 表示全部"),
-    country_code: str | None = Query(None, description="ISO 3166-1 国家代码，如 CN"),
+    country_code: str | None = Query(None, description="ISO 3166-1 alpha-3 国家代码，如 CHN"),
 ):
     return payload(regions.search(keyword.strip(), level, country_code) if keyword.strip() else [])
 
@@ -68,7 +68,7 @@ def route_intersections(body: RouteIntersectionsRequest = Body(description="提�
 
 
 @router.get("/{node_id}", summary="根据行政区 ID 查询行政区信息")
-def by_id(node_id: str = Path(description="行政区节点 ID，例如 CN:2:3201")):
+def by_id(node_id: str = Path(description="行政区节点 ID，例如 CHN:2:3201")):
     record = regions.region_record(node_id)
     if not record:
         raise HTTPException(404, "行政区不存在")

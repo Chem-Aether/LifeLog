@@ -42,6 +42,17 @@
       "packagedArgs": ["-jar", "diary.jar"]
     },
     {
+      "id": "elibrary",
+      "name": "图书服务",
+      "port": 8086,
+      "timeoutMs": 90000,
+      "command": "java",
+      "args": ["-jar", "elibrary.jar"],
+      "cwd": "../javaserver/target",
+      "packagedCwd": "services/java",
+      "packagedArgs": ["-jar", "elibrary.jar"]
+    },
+    {
       "id": "travel",
       "name": "旅行服务",
       "port": 8084,

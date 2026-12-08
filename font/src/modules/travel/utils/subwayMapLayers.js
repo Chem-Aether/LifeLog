@@ -2,18 +2,20 @@ export function subwayMapLayers(source, prefix, theme = 'light') {
   const dark = theme === 'dark'
   const casing = dark ? '#07101d' : '#ffffff'
   const label = dark ? '#f5fbff' : '#263a42'
+  const casingOpacity = dark ? 0.38 : 0.72
+  const routeOpacity = dark ? 0.58 : 0.94
   return [
     {
       id: `${prefix}-route-casing`,
       type: 'line',
       source,
       'source-layer': 'subway_route',
-      minzoom: 9,
+      minzoom: 11,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': casing,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.1, 11, 2, 16, 3.2],
-        'line-opacity': 0.72
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 13, 1.2, 16, 2],
+        'line-opacity': casingOpacity
       }
     },
     {
@@ -21,12 +23,12 @@ export function subwayMapLayers(source, prefix, theme = 'light') {
       type: 'line',
       source,
       'source-layer': 'subway_route',
-      minzoom: 9,
+      minzoom: 11,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['coalesce', ['get', 'color'], '#d13c56'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.7, 11, 1.5, 16, 2.6],
-        'line-opacity': 0.94
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.45, 13, 0.9, 16, 1.6],
+        'line-opacity': routeOpacity
       }
     },
     {

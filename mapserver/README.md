@@ -46,10 +46,10 @@ python scripts/extract_railway_routing.py --pbf data/source/osm/china-260919.osm
 
 ```powershell
 python -m pip install psycopg2-binary
-python scripts/backfill_region_path.py
+python scripts/boundaries/backfill_region_path.py
 ```
 
-行政区数据更新后，可追加 `--all` 按坐标重新刷新全部足迹路径。连接配置通过 `TRAVEL_DB_URL`、`TRAVEL_DB_USERNAME`、`TRAVEL_DB_PASSWORD` 设置；MapServer 地址可通过 `MAP_BASE_URL` 覆盖。默认数据库为 `travel`，默认服务地址为 `http://127.0.0.1:8765`。
+该脚本会按坐标刷新全部足迹缓存，并重新计算轨迹途经地区，最后在一个事务中重建 `lit_region` 点亮表。连接配置通过 `TRAVEL_DB_URL`、`TRAVEL_DB_USERNAME`、`TRAVEL_DB_PASSWORD` 设置；MapServer 地址可通过 `MAP_BASE_URL` 覆盖。默认数据库为 `travel`，默认服务地址为 `http://127.0.0.1:8765`。
 
 ## 接口范围
 

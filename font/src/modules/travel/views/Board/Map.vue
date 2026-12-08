@@ -31,6 +31,7 @@ import { enrichFootprintRegions, getAirportsByIcao, getRegionBoundaries } from '
 import { getAllFlights } from '@/modules/travel/apis/flightTickets.js'
 import { getAllTrains } from '@/modules/travel/apis/trainTickets.js'
 import { toFlightTrip, toTrainTrip } from '@/modules/travel/utils/tripView.js'
+import { getCityRegionNode } from '@/modules/travel/utils/footprintRegion.js'
 import { smoothTrajectoryGeometry } from '@/modules/travel/utils/trajectorySmoothing.js'
 import { loadFootprintIconSprite } from '@/modules/travel/utils/footprintIconSprite.js'
 import { TRAVEL_ROUTES_CHANGED_EVENT } from '@/modules/travel/utils/regionLighting.js'
@@ -42,7 +43,7 @@ import { MAP_BASE_URL } from '@/utils/request.js'
 const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] }
 const FOOTPRINT_MIN_ZOOM = 5.5
 const FOOTPRINT_DETAIL_ZOOM = 9
-const TRAJECTORY_MIN_ZOOM = 8.5
+const TRAJECTORY_MIN_ZOOM = 2
 const COUNTRY_REGION_MAX_ZOOM = 2.75
 const props = defineProps({
   selectedYear: {
@@ -313,9 +314,9 @@ async function buildTravelLayers() {
   map.addLayer({ id: 'explored-outline', type: 'line', source: 'lit-boundaries', paint: { 'line-color': ['match', ['get', 'litType'], 'transit', '#fff0b8', '#7effcf'], 'line-width': 1.6, 'line-opacity': 0.95 } })
   map.addLayer({ id: 'flight-route-glow', type: 'line', source: 'travel-lines', filter: ['==', ['get', 'kind'], 'flight'], paint: { 'line-color': '#ffbd59', 'line-width': 7, 'line-opacity': 0.18, 'line-blur': 4 } })
   map.addLayer({ id: 'travel-routes', type: 'line', source: 'travel-lines', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': ['match', ['get', 'kind'], 'flight', '#ffbd59', '#59d8ff'], 'line-width': 2.4, 'line-opacity': 0.92, 'line-dasharray': [2, 1.2] } })
-  const trajectoryColor = ['match', ['get', 'activityType'], 'walk', '#ff4385', 'bike', '#ffe34f', 'drive', '#36c5ff', 'transit', '#d58cff', 'train', '#ff765e', 'plane', '#a9b8ff', 'ship', '#35eaff', '#f0f7ff']
+  const trajectoryColor = ['match', ['get', 'activityType'], 'walk', '#20f2e3', 'bike', '#ff9b42', 'drive', '#ff5268', 'transit', '#49f28a', 'ship', '#3b9dff', '#aab6c4']
   const trajectoryOffset = ['coalesce', ['get', 'lineOffset'], 0]
-  map.addLayer({ id: 'trajectory-glow', type: 'line', source: 'trajectory-lines', minzoom: TRAJECTORY_MIN_ZOOM, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trajectoryColor, 'line-width': ['interpolate', ['linear'], ['zoom'], 8.5, 4.5, 12, 6, 15, 8], 'line-offset': trajectoryOffset, 'line-opacity': 0.16, 'line-blur': 2.5 } })
+  map.addLayer({ id: 'trajectory-glow', type: 'line', source: 'trajectory-lines', minzoom: TRAJECTORY_MIN_ZOOM, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trajectoryColor, 'line-width': ['interpolate', ['linear'], ['zoom'], 8.5, 6, 12, 8, 15, 10], 'line-offset': trajectoryOffset, 'line-opacity': 0.26, 'line-blur': 3.5 } })
   map.addLayer({ id: 'trajectory-casing', type: 'line', source: 'trajectory-lines', minzoom: TRAJECTORY_MIN_ZOOM, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#071522', 'line-width': ['interpolate', ['linear'], ['zoom'], 8.5, 2.2, 12, 2.7, 15, 3.2], 'line-offset': trajectoryOffset, 'line-opacity': 0.82 } })
   map.addLayer({ id: 'trajectory-routes', type: 'line', source: 'trajectory-lines', minzoom: TRAJECTORY_MIN_ZOOM, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trajectoryColor, 'line-width': ['interpolate', ['linear'], ['zoom'], 8.5, 1.25, 12, 1.55, 15, 1.9], 'line-offset': trajectoryOffset, 'line-opacity': 1 } })
   map.addLayer({ id: 'travel-points', type: 'circle', source: 'travel-lines', filter: ['in', ['get', 'kind'], ['literal', ['flight-point', 'train-point', 'train-waypoint']]], paint: { 'circle-radius': ['match', ['get', 'kind'], 'train-waypoint', 4, 6], 'circle-color': ['match', ['get', 'kind'], 'flight-point', '#ffbd59', 'train-waypoint', '#b7f4ff', '#59d8ff'], 'circle-stroke-color': '#06101a', 'circle-stroke-width': ['match', ['get', 'kind'], 'train-waypoint', 1.4, 2] } })
@@ -398,6 +399,51 @@ function validCoordinates(item) {
   return Number.isFinite(longitude) && Number.isFinite(latitude) && longitude >= -180 && longitude <= 180 && latitude >= -90 && latitude <= 90
 }
 
+function simplifyTrajectoryGeometry(geometry, zoom) {
+  // Douglas–Peucker tolerance is measured in screen pixels at the current zoom.
+  const tolerance = zoom < 8 ? 1.8 : zoom < 10 ? 1.2 : 0.65
+  const project = ([longitude, latitude]) => {
+    const x = (longitude + 180) / 360
+    const sin = Math.sin(Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180)
+    const y = 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)
+    return [x, y]
+  }
+  const simplifyLine = coordinates => {
+    if (coordinates.length <= 2) return coordinates
+    const projected = coordinates.map(project)
+    const worldPixels = 512 * 2 ** zoom
+    const limit = (tolerance / worldPixels) ** 2
+    const keep = new Uint8Array(coordinates.length)
+    keep[0] = keep[coordinates.length - 1] = 1
+    const stack = [[0, coordinates.length - 1]]
+    while (stack.length) {
+      const [start, end] = stack.pop()
+      const [ax, ay] = projected[start]
+      const [bx, by] = projected[end]
+      const dx = bx - ax
+      const dy = by - ay
+      let maxDistance = limit
+      let farthest = -1
+      for (let i = start + 1; i < end; i++) {
+        const [px, py] = projected[i]
+        const length = dx * dx + dy * dy
+        const ratio = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length)) : 0
+        const ex = px - (ax + ratio * dx)
+        const ey = py - (ay + ratio * dy)
+        const distance = ex * ex + ey * ey
+        if (distance > maxDistance) { maxDistance = distance; farthest = i }
+      }
+      if (farthest >= 0) {
+        keep[farthest] = 1
+        stack.push([start, farthest], [farthest, end])
+      }
+    }
+    return coordinates.filter((_, index) => keep[index])
+  }
+  if (geometry.type === 'LineString') return { ...geometry, coordinates: simplifyLine(geometry.coordinates) }
+  return { ...geometry, coordinates: geometry.coordinates.map(simplifyLine) }
+}
+
 function trajectoryGeometryKey(geometry) {
   const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates
   const encode = parts => parts.map(line => line
@@ -468,7 +514,7 @@ async function refreshTrajectoryRoutes() {
           return [{
             type: 'Feature',
             properties: { trajectoryId: record.trajectoryId, name: record.name, activityType: record.activityType, overlapKey: key, overlapDirection: direction, lineOffset: ((ACTIVITY_LANE[record.activityType] ?? ACTIVITY_LANE.other) * 2.8 + trajectoryMicroOffset(record.trajectoryId)) * direction },
-            geometry: smoothTrajectoryGeometry(geometry)
+            geometry: smoothTrajectoryGeometry(simplifyTrajectoryGeometry(geometry, map.getZoom()))
           }]
         } catch { return [] }
       })
@@ -677,14 +723,8 @@ function getPlaceKey(item) {
   return `${item.placeName || ''}:${item.longitude || ''}:${item.latitude || ''}`
 }
 
-const CITY_NODE_TYPES = new Set(['直辖市', '特别行政区', '地级市', '地级行政区', '地区', '自治州', '盟'])
-
 function getCityNode(path) {
-  const nodes = (Array.isArray(path) ? path : []).filter(node => Number(node.level) > 0)
-  return nodes.find(node => ['直辖市', '特别行政区'].includes(node.type))
-    || nodes.find(node => CITY_NODE_TYPES.has(node.type))
-    || nodes.find(node => Number(node.level) === 2)
-    || nodes.at(-1)
+  return getCityRegionNode(path)
 }
 
 function getRegionDisplayTier(zoom = map?.getZoom() ?? 4) {
@@ -955,14 +995,14 @@ onBeforeUnmount(() => {
 .legend-swatch.train {
   background: #59d8ff
 }
-.legend-swatch.trajectory-walk { background: #ff4385; }
-.legend-swatch.trajectory-bike { background: #ffe34f; }
-.legend-swatch.trajectory-drive { background: #36c5ff; }
-.legend-swatch.trajectory-transit { background: #d58cff; }
+.legend-swatch.trajectory-walk { background: #20f2e3; }
+.legend-swatch.trajectory-bike { background: #ff9b42; }
+.legend-swatch.trajectory-drive { background: #ff5268; }
+.legend-swatch.trajectory-transit { background: #49f28a; }
 .legend-swatch.trajectory-train { background: #ff765e; }
 .legend-swatch.trajectory-plane { background: #a9b8ff; }
-.legend-swatch.trajectory-ship { background: #35eaff; }
-.legend-swatch.trajectory-other { background: #f0f7ff; }
+.legend-swatch.trajectory-ship { background: #3b9dff; }
+.legend-swatch.trajectory-other { background: #aab6c4; }
 
 .legend-swatch.travel-place { width: 9px; height: 9px; border: 2px solid #53e2b4; border-radius: 50%; background: #12372f; }
 .legend-swatch.explored { height: 9px; }

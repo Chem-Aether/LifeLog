@@ -1,4 +1,6 @@
-"""Sync city SVG icons into the subway GeoPackage and update line references."""
+"""
+填入地铁线路图标数据到 GeoPackage 数据库中，并更新地铁线路表的图标引用。
+"""
 
 from __future__ import annotations
 

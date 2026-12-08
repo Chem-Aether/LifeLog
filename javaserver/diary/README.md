@@ -12,7 +12,6 @@
 
 ## 接口
 
-- `GET /diary/status`：服务状态
 - `GET /diary/entries`：分页查询，支持 `keyword`、`year`、`page`、`size`
 - `GET /diary/entries/{id}`：读取单篇日记
 - `POST /diary/entries`：创建日记

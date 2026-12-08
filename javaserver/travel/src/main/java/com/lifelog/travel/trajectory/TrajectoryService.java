@@ -64,7 +64,6 @@ public class TrajectoryService {
                 || west < -180 || east > 180 || south < -90 || north > 90 || west >= east || south >= north) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "地图范围参数无效");
         }
-        if (zoom < 8.5) return List.of();
         return mapper.selectMapRoutes(west, south, east, north, zoom, year);
     }
 
